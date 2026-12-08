@@ -6,10 +6,10 @@ $env:LAVAGE_PORT = [string]$Port
 $env:Path = "$Xampp\php;$env:Path"
 $runtime = Join-Path $PSScriptRoot 'var'
 [void][IO.Directory]::CreateDirectory($runtime)
-$config = Join-Path $PSScriptRoot 'Config\apache-local.conf'
+$config = "$env:LAVAGE_PROJET/Config/apache-local.conf"
 $httpd = Join-Path $Xampp 'apache\bin\httpd.exe'
-& $httpd -t -f $config
+& $httpd -d "$env:LAVAGE_XAMPP/apache" -t -f $config
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 Write-Host "Lavage Auto : http://127.0.0.1:$Port/ (Ctrl+C pour quitter)"
-& $httpd -f $config
+& $httpd -d "$env:LAVAGE_XAMPP/apache" -f $config
 exit $LASTEXITCODE

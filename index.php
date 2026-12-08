@@ -27,6 +27,11 @@ try {
         header('Allow: GET');
         http_response_code(405);
         render('erreur', 'Méthode refusée', ['message' => 'Cette action est indisponible.']);
+    } elseif ($page === 'accueil') {
+        render('accueil', 'Accueil');
+    } elseif (in_array($page, ['produits', 'prestations'], true)) {
+        $catalogue = new CatalogueModel(Database::connect($config));
+        (new CatalogueController($catalogue))->afficher($page === 'produits' ? 'produit' : 'prestation');
     } else {
         http_response_code(404);
         render('erreur', 'Page introuvable', ['message' => 'Vérifiez le lien demandé.']);
