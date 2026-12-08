@@ -6,7 +6,7 @@
 | 3. Socle MVC | Entrée Apache publique, configuration PDO, routage et vues partagées | Implémenté |
 | 4. Catalogue | Accueil et deux listes issues de MariaDB avec visuels locaux | Vérifié sous Apache |
 | 5. Formulaire | Choix exclusif, quantité et aperçu réinitialisés en JavaScript | Implémenté |
-| 6. Création | Validation, calcul exact, transaction, historique et accès par session | À faire |
+| 6. Création | Validation, calcul exact, transaction, historique et accès par session | Implémenté |
 | 7. Document | HTML, impression et téléchargement du même devis | À faire |
 | 8. Revue | Accès aux fichiers, formulaires, navigation responsive et erreurs contrôlés | À faire |
 | 9. Recette | Résultats réels des tests consignés sur données isolées | À faire |

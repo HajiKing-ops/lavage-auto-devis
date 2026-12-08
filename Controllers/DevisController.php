@@ -8,6 +8,40 @@ final class DevisController
     {
     }
 
+    public function creer(array $saisie): void
+    {
+        $ticket = $saisie['ticket'] ?? null;
+        if (!is_string($ticket) || !preg_match('/^[a-f0-9]{64}$/D', $ticket)) {
+            $ticket = '';
+        }
+        if (isset($_SESSION['confirmations'][$ticket])) {
+            $this->rediriger($_SESSION['confirmations'][$ticket]);
+            return;
+        }
+        if (!isset($_SESSION['formulaires'][$ticket])) {
+            http_response_code(403);
+            render('erreur', 'Formulaire expiré', ['message' => 'Ouvrez un nouveau formulaire de devis pour continuer.']);
+            return;
+        }
+        try {
+            $id = (new DevisService($this->db, $this->tauxBp))->creer($saisie);
+        } catch (DomainException $error) {
+            http_response_code($error->getCode());
+            unset($_SESSION['formulaires'][$ticket]);
+            $this->formulaire($saisie, $error->getMessage());
+            return;
+        }
+        unset($_SESSION['formulaires'][$ticket]);
+        $_SESSION['confirmations'][$ticket] = $id;
+        $_SESSION['devis'][$id] = true;
+        $this->rediriger($id);
+    }
+
+    private function rediriger(int $id): void
+    {
+        header('Location: ?page=proforma&id=' . $id, true, 303);
+    }
+
     public function formulaire(array $saisie = [], string $erreur = ''): void
     {
         $catalogue = new CatalogueModel($this->db);

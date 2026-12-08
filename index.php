@@ -23,8 +23,10 @@ try {
     session_start();
     $page = $_GET['page'] ?? 'accueil';
     $method = $_SERVER['REQUEST_METHOD'];
-    if ($method !== 'GET') {
-        header('Allow: GET');
+    if ($method === 'POST' && $page === 'devis') {
+        (new DevisController(Database::connect($config), $config['tvaBp']))->creer($_POST);
+    } elseif ($method !== 'GET') {
+        header($page === 'devis' ? 'Allow: GET, POST' : 'Allow: GET');
         http_response_code(405);
         render('erreur', 'Méthode refusée', ['message' => 'Cette action est indisponible.']);
     } elseif ($page === 'accueil') {
