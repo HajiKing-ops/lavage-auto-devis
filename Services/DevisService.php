@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 final class DevisService
 {
+    // Le formulaire et le serveur appliquent les mêmes limites que les colonnes SQL.
+    public const LONGUEURS_CLIENT = ['nom' => 50, 'prenom' => 50, 'adresse' => 100, 'telephone' => 35, 'mail' => 150];
+
     public function __construct(private PDO $db, private int $tauxBp)
     {
     }
@@ -11,7 +14,7 @@ final class DevisService
     private function validerClient(array $saisie): array
     {
         $client = [];
-        foreach (['nom' => 50, 'prenom' => 50, 'adresse' => 100, 'telephone' => 35, 'mail' => 150] as $champ => $max) {
+        foreach (self::LONGUEURS_CLIENT as $champ => $max) {
             $brut = $saisie[$champ] ?? null;
             $texte = is_string($brut) ? preg_replace('/^\s+|\s+$/u', '', $brut) : null;
             if ($texte === null || $texte === '' || mb_strlen($texte, 'UTF-8') > $max || preg_match('/\p{Cc}/u', $texte)) {
@@ -54,6 +57,7 @@ final class DevisService
             throw new DomainException('La sélection contient des champs inattendus. Reprenez votre choix.', 422);
         }
         $id = $this->entierPositif($saisie['article'] ?? null, 'Choisissez un article valide.');
+        // Le prix lu sous verrou reste valable jusqu'à l'enregistrement de la ligne.
         $this->db->beginTransaction();
         try {
             $article = (new CatalogueModel($this->db))->verrouiller($categorie, $id);
@@ -61,6 +65,7 @@ final class DevisService
                 throw new DomainException('Cet article est introuvable. Choisissez un autre article.', 422);
             }
             $prix = Montants::centimes($article['prix']);
+            // Le prix du navigateur permet de détecter un écart. Seul le prix SQL sert au calcul.
             if (($saisie['prixCentimes'] ?? null) !== (string) $prix) {
                 throw new DomainException('Le tarif affiché ne correspond plus au catalogue. Vérifiez le prix puis confirmez à nouveau.', 409);
             }
@@ -69,6 +74,7 @@ final class DevisService
             $this->db->commit();
             return $devis;
         } catch (Throwable $error) {
+            // Un échec sur la ligne annule aussi l’insertion de l’en-tête du devis.
             $this->db->rollBack();
             throw $error;
         }

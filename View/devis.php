@@ -8,13 +8,13 @@
         <fieldset><legend>Vos coordonnées</legend>
             <div class="form-fields">
             <?php foreach ([
-                ['nom', 'Nom', 'text', 'family-name', 50], ['prenom', 'Prénom', 'text', 'given-name', 50],
-                ['adresse', 'Adresse', 'text', 'street-address', 100], ['telephone', 'Téléphone', 'tel', 'tel', 35],
-                ['mail', 'Mail', 'email', 'email', 150],
-            ] as [$cle, $label, $type, $auto, $longueur]): ?>
+                ['nom', 'Nom', 'text', 'family-name'], ['prenom', 'Prénom', 'text', 'given-name'],
+                ['adresse', 'Adresse', 'text', 'street-address'], ['telephone', 'Téléphone', 'tel', 'tel'],
+                ['mail', 'Mail', 'email', 'email'],
+            ] as [$cle, $label, $type, $auto]): ?>
                 <label for="<?= e($cle) ?>"><?= e($label) ?>
                     <input id="<?= e($cle) ?>" name="<?= e($cle) ?>" type="<?= e($type) ?>" autocomplete="<?= e($auto) ?>"
-                           required maxlength="<?= e($longueur) ?>" value="<?= e(is_string($saisie[$cle] ?? null) ? $saisie[$cle] : '') ?>">
+                           required maxlength="<?= DevisService::LONGUEURS_CLIENT[$cle] ?>" value="<?= e(is_string($saisie[$cle] ?? null) ? $saisie[$cle] : '') ?>">
                 </label>
             <?php endforeach; ?>
             </div>

@@ -22,7 +22,10 @@ final class Montants
         }
         $ht = $unitaire * $quantite;
         // Décomposer évite de dépasser un entier 64 bits avant la division.
-        $tva = intdiv($ht, 10000) * $tauxBp + intdiv(($ht % 10000) * $tauxBp + 5000, 10000);
+        $tvaBlocsEntiers = intdiv($ht, 10000) * $tauxBp;
+        // Ajouter un demi-diviseur arrondit la fraction au centime le plus proche.
+        $tvaReste = intdiv(($ht % 10000) * $tauxBp + 5000, 10000);
+        $tva = $tvaBlocsEntiers + $tvaReste;
         return ['ht' => $ht, 'tva' => $tva, 'ttc' => $ht + $tva];
     }
 

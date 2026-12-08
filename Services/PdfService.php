@@ -9,6 +9,7 @@ final class PdfService
 {
     public function telecharger(string $document, string $reference): void
     {
+        // Composer charge Dompdf. Le document utilise uniquement du HTML et du CSS locaux.
         $options = new Options();
         $options->set('isRemoteEnabled', false);
         $options->set('isPhpEnabled', false);

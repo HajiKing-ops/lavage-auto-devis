@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS produit(
    PRIMARY KEY(idProduit)
 );
 
+-- Ces associations relient les clés étrangères de l’article et du devis.
+-- La clé primaire composée identifie la ligne. deviPrix conserve le tarif accepté.
 CREATE TABLE IF NOT EXISTS Asso_3(
    idPrestation INT,
    idDeviProfoma INT,
@@ -50,6 +52,7 @@ CREATE TABLE IF NOT EXISTS Asso_4(
    FOREIGN KEY(idProduit) REFERENCES produit(idProduit)
 );
 
+-- Les deux triggers protègent la quantité, y compris lors d’une écriture SQL directe.
 DELIMITER ;;
 CREATE TRIGGER IF NOT EXISTS verifier_quantite_insert
     BEFORE INSERT

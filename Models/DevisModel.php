@@ -15,6 +15,7 @@ final class DevisModel
                 descriptionArticle, tauxTvaBp, totalHtCentimes, tvaCentimes, totalTtcCentimes)
              VALUES (:nom, :prenom, :adresse, :telephone, :mail, UTC_TIMESTAMP(), :article, :description, :taux, :ht, :tva, :ttc)'
         );
+        // Les clés du tableau correspondent aux paramètres nommés de la requête préparée.
         $entete->execute($client + $montants + [
             'article' => $article['nom'], 'description' => $article['description'], 'taux' => $taux,
         ]);
@@ -29,6 +30,7 @@ final class DevisModel
         return $id;
     }
 
+    /** Relit le prix enregistré dans l’association, même si le tarif du catalogue a changé. */
     public function retrouver(int $id): array|false
     {
         $query = $this->db->prepare(

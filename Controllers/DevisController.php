@@ -14,6 +14,7 @@ final class DevisController
         if (!is_string($ticket) || !preg_match('/^[a-f0-9]{64}$/D', $ticket)) {
             $ticket = '';
         }
+        // Un double clic ou un renvoi du formulaire doit ouvrir le devis déjà enregistré.
         if (isset($_SESSION['confirmations'][$ticket])) {
             $this->rediriger($_SESSION['confirmations'][$ticket]);
             return;
@@ -33,14 +34,17 @@ final class DevisController
         }
         unset($_SESSION['formulaires'][$ticket]);
         $_SESSION['confirmations'][$ticket] = $id;
-        $_SESSION['devis'][$id] = true;
         $this->rediriger($id);
     }
 
     public function consulter(mixed $valeur, bool $pdf): void
     {
-        $id = is_string($valeur) ? filter_var($valeur, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
-        $devis = $id && isset($_SESSION['devis'][$id]) ? (new DevisModel($this->db))->retrouver($id) : false;
+        $id = filter_var($valeur, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $devis = false;
+        // La même autorisation protège le HTML et le PDF avant de lire les coordonnées.
+        if ($id !== false && in_array($id, $_SESSION['confirmations'] ?? [], true)) {
+            $devis = (new DevisModel($this->db))->retrouver($id);
+        }
         if (!$devis) {
             http_response_code(404);
             render('erreur', 'Devis introuvable', ['message' => 'Ce devis est indisponible dans votre session.']);
@@ -49,6 +53,7 @@ final class DevisController
         $reference = sprintf('LA-%06d', $id);
         $instant = new DateTimeImmutable($devis['creeLe'], new DateTimeZone('UTC'));
         $date = $instant->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i');
+        // Capturer une seule vue garantit les mêmes informations à l’écran et dans le PDF.
         ob_start();
         require dirname(__DIR__) . '/View/document.php';
         $document = ob_get_clean();
@@ -67,6 +72,7 @@ final class DevisController
     public function formulaire(array $saisie = [], string $erreur = ''): void
     {
         $catalogue = new CatalogueModel($this->db);
+        // Le jeton CSRF relie cette confirmation à un formulaire ouvert dans la même session.
         $ticket = bin2hex(random_bytes(32));
         $_SESSION['formulaires'][$ticket] = true;
         // Limiter les formulaires ouverts et jamais envoyés.
