@@ -29,6 +29,8 @@ try {
         render('erreur', 'Méthode refusée', ['message' => 'Cette action est indisponible.']);
     } elseif ($page === 'accueil') {
         render('accueil', 'Accueil');
+    } elseif ($page === 'devis') {
+        (new DevisController(Database::connect($config), $config['tvaBp']))->formulaire();
     } elseif (in_array($page, ['produits', 'prestations'], true)) {
         $catalogue = new CatalogueModel(Database::connect($config));
         (new CatalogueController($catalogue))->afficher($page === 'produits' ? 'produit' : 'prestation');
