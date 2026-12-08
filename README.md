@@ -1,84 +1,67 @@
-# Lavage Auto — Générateur de devis
+# Lavage Auto
 
-Projet de BTS SIO, option SLAM. Une entreprise de lavage automobile souhaite présenter ses services et ses produits et permettre à un client d’établir un devis proforma. L’application fonctionne en français sur le poste XAMPP. Les quatre pages et le téléchargement PDF ont été vérifiés sous Apache.
+Projet de BTS SIO, option SLAM. Un client consulte les catalogues d’un atelier, choisit un article et obtient un devis proforma qu’il peut imprimer ou télécharger en PDF.
 
-## Parcours client
+## Installer sous XAMPP
 
-Depuis l’accueil, **Nos prestations** ouvre les cinq soins en atelier et **Nos produits** présente les six articles d’entretien. Les fiches proviennent de MariaDB. Elles affichent les caractéristiques, le prix HT et les conditions du catalogue.
+1. Placer le **contenu du dépôt**, y compris `.htaccess`, directement dans `C:\xampp\htdocs\lavageAuto`. Le fichier `composer.json` et le dossier `Public` doivent se trouver à ce niveau.
+2. Depuis ce dossier, installer les dépendances avec le PHP de XAMPP et Composer.
 
-**Faire un devis** demande les coordonnées et le choix d’un seul article. Pour un produit, la quantité est obligatoire. Pour une prestation, le calcul porte sur une unité. Le récapitulatif évolue pendant la saisie. **Établir le devis** confirme l’enregistrement puis ouvre une page avec référence, date, conditions et montants. Le client peut imprimer le document ou choisir **Télécharger le PDF** dans la même session.
+   ```powershell
+   composer install
+   composer check-platform-reqs
+   ```
 
-## Lancer sur le poste existant
+3. Démarrer **Apache** et **MySQL** depuis le panneau XAMPP. La configuration utilisée est Apache 2.4 avec PHP 8.2 64 bits, PDO MySQL, DOM, mbstring et iconv. Apache lit le fichier `.htaccess` sous `htdocs` (`AllowOverride All`, modules rewrite et headers actifs sur le poste testé).
+4. Utiliser la base existante. Pour une première installation sur un poste vierge, suivre le paragraphe suivant.
+5. Ouvrir [Lavage Auto en local](http://localhost/lavageAuto/).
 
-1. Dans le panneau de contrôle XAMPP, démarrer **MySQL** s’il est arrêté.
-2. Ouvrir PowerShell et exécuter les commandes suivantes. Le catalogue est déjà installé sur ce poste.
+### Base de données
 
-```powershell
-Set-Location -LiteralPath 'C:\Users\r.salamzada\Desktop\lavageAuto\lavage-auto-devis'
-composer install
-powershell -NoProfile -ExecutionPolicy Bypass -File .\demarrer.ps1
-```
+Dans `Config/Application.php`, la connexion vise la base `lavageauto` sur `localhost`, port `3306`, avec l’utilisateur `root` et un mot de passe vide. La connexion PDO utilise `utf8mb4` et le mode SQL strict. Pour un autre port ou compte local, copier `Config/local.example.php` dans `Config/local.php` et adapter la copie privée.
 
-Ouvrir [Lavage Auto en local](http://127.0.0.1:8085/). Le script lance Apache depuis XAMPP au premier plan sur la boucle locale. Il utilise le répertoire `Public/` comme racine HTTP. Ctrl+C arrête cette instance. Si elle est déjà démarrée, ouvrir directement le lien. Le paramètre `-Port 8087` permet de choisir un autre port.
-
-## Installer sur un autre poste Windows
-
-Installer XAMPP avec PHP 8.2 **64 bits**, Apache 2.4 et MariaDB compatible 10.4. Installer Git et Composer pour Windows en sélectionnant le PHP de XAMPP pendant l’installation de Composer. Dans un nouveau PowerShell, vérifier les exécutables et les extensions.
-
-```powershell
-Get-Command php,composer
-php -v
-php -m
-composer --version
-```
-
-Dans le dossier du dépôt, exécuter `composer install` puis `composer check-platform-reqs`. Composer utilise le verrou de versions et installe Dompdf dans `vendor/`. Le projet utilise PDO MySQL, DOM, mbstring et iconv. Les tests HTTP utilisent aussi l’extension cURL. Le script de démarrage accepte par exemple `-Xampp 'D:\xampp'` pour une autre installation.
-
-### Installer la base
-
-Démarrer MySQL dans XAMPP. Depuis la racine du dépôt, ces commandes créent la base si nécessaire, conservent les tables existantes et importent les fichiers en UTF-8. Les commandes `source` sont interprétées par le client MariaDB, qui comprend aussi `DELIMITER`.
+**Uniquement pour installer sur une base neuve**, exécuter depuis la racine du projet dans PowerShell. Le client MariaDB de XAMPP comprend les délimiteurs utilisés par les triggers.
 
 ```powershell
 $mysql = 'C:\xampp\mysql\bin\mysql.exe'
 & $mysql -u root -e "CREATE DATABASE IF NOT EXISTS lavageauto CHARACTER SET utf8mb4"
-foreach ($script in 'schema','migration_001','seed') {
+if ($LASTEXITCODE) { throw "Création de la base impossible" }
+foreach ($script in 'schema', 'migration_001', 'seed') {
     & $mysql -u root --default-character-set=utf8mb4 lavageauto -e "source Database/$script.sql"
-    if ($LASTEXITCODE) { throw "Échec de $script" }
+    if ($LASTEXITCODE) { throw "Échec de l’import de $script" }
 }
-& $mysql -u root lavageauto -e "SHOW TABLES; SHOW TRIGGERS; SELECT COUNT(*) FROM produit; SELECT COUNT(*) FROM prestation;"
 ```
 
-Une base neuve doit contenir six produits et cinq prestations. Les noms déjà présents sont conservés au réimport. Si une contrainte refuse des données historiques lors de la migration, examiner les valeurs avant toute correction. La migration peut être relancée.
+Le schéma crée les tables et les deux triggers. La migration ajoute les colonnes historiques et les contraintes de prix. Le dernier script installe les onze articles. Pour une ancienne installation avec des devis, sauvegarder la base avant toute évolution de schéma.
 
-### Configurer l’application
+## Utiliser l’application
 
-`Config/Application.php` contient les valeurs locales par défaut. La connexion vise `127.0.0.1:3306/lavageauto`, utilisateur `root` et mot de passe vide, pour cet exercice local. Pour adapter ces réglages, copier `Config/local.example.php` vers `Config/local.php` et modifier la copie privée. Ce fichier est ignoré par Git. La variable `LAVAGE_DB_NAME` permet de sélectionner une base de recette en l’absence de surcharge privée du nom de base.
+L’accueil donne accès aux **six produits**, aux **cinq prestations** et au **formulaire de devis**. Les deux photos sont des illustrations de catégorie. Les caractéristiques et conditions viennent du catalogue du sujet.
 
-Les PDF pédagogiques donnent les prix et demandent le détail HT, TVA et TTC. Les **prix catalogue HT et la TVA initiale de 20 %** sont des hypothèses approuvées pour l’exercice. La clé `tvaBp` exprime le taux en points de base, entre 0 et 10 000. Par exemple, 2 000 correspond à 20 %. Une modification du taux s’applique aux nouveaux devis.
+Le formulaire demande les coordonnées et un seul article. Un produit admet une quantité entière positive. Une prestation compte pour une unité. JavaScript actualise le récapitulatif pendant la saisie. Pour cet exercice, les tarifs catalogue sont **HT** et la **TVA initiale est de 20 %**. Le serveur recalcule les montants à la confirmation.
 
-## Organisation MVC
+Après l’enregistrement, la proforma affiche la référence, la date, les conditions et les montants historiques. **Imprimer** utilise la mise en page d’impression du navigateur. **Télécharger le PDF** produit le même document au format A4 avec Dompdf. Le client doit conserver son PDF s’il souhaite le relire après la fin de la session.
 
-| Emplacement | Rôle |
+## Organisation du dépôt
+
+| Emplacement | Responsabilité |
 |---|---|
-| `Public/` | Entrée HTTP, feuilles de style, scripts JavaScript et illustrations |
-| `index.php` | Routage, session, en-têtes HTTP et traitement des erreurs |
-| `Config/` | Connexion PDO, paramètres métier et configuration Apache |
-| `Controllers/` | Coordination du catalogue, du formulaire, de la consultation et du téléchargement |
-| `Models/` | Lectures et écritures SQL |
-| `Services/` | Validation, calcul en centimes, transaction et génération du PDF |
-| `View/` | Pages PHP, document proforma et mise en page partagée |
-| `Database/` | Schéma de l’étudiant, migration additive et données du professeur |
-| `Tests/`, `docs/` | Recette reproductible, plan et explications pour la soutenance |
-| `var/`, `vendor/` | Journaux, sessions et bibliothèques locales, exclus de Git |
+| `.htaccess` | Accès local, règles Apache et protection des fichiers internes |
+| `Public/` | Point d’entrée PHP, CSS, JavaScript et images |
+| `Controllers/` | Traiter les requêtes catalogue et devis, choisir la réponse HTTP |
+| `Models/` | Lire le catalogue, enregistrer et relire le devis avec PDO |
+| `Services/` | Valider le devis, calculer les montants, coordonner la transaction, produire le PDF |
+| `View/` | Afficher les pages et le document partagé, avec les gabarits de `layouts/` |
+| `Config/` | Paramètres, connexion et session |
+| `Database/` | Schéma, migration et données du catalogue |
+| `docs/` | Guide technique et synthèse de recette |
+| `composer.json`, `composer.lock` | Dépendances et versions à installer |
+| `vendor/`, `var/` | Bibliothèques installées et sessions créées localement, ignorées par Git |
 
-## Sécurité et limites
+## Sécurité et vérifications
 
-Les requêtes paramétrées, la liste fermée de catégories, le contrôle du ticket de formulaire et la validation serveur protègent la création. Les données affichées sont échappées dans les vues et JavaScript utilise le DOM. Les deux formats du devis exigent la session qui l’a créé. Il faut télécharger le PDF avant l’expiration de cette session pour en garder une copie.
+Apache donne accès au point d’entrée et aux CSS, JavaScript et JPEG publics. Les requêtes préparées séparent les valeurs du SQL. Les vues échappent les données client. La création exige un jeton CSRF de la session. Le serveur vérifie le prix en base et enregistre l’ensemble du devis dans une transaction. La consultation HTML et PDF exige la session qui a créé le document.
 
-Les fichiers de configuration, le SQL, les sessions et les dépendances sont hors de la racine publique. L’instance Apache fournie écoute uniquement sur `127.0.0.1`. Le serveur MariaDB préexistant de ce poste écoute sur toutes les interfaces IPv4. Tous les comptes MariaDB inspectés sont limités à des hôtes de boucle locale. Pour limiter également l’écoute réseau sur un poste dédié, le réglage serveur est `bind-address=127.0.0.1` dans la section `[mysqld]` de XAMPP, à appliquer au redémarrage du service. L’application utilise la connexion locale et conserve les réglages partagés de XAMPP.
+La recette précédente comptait 133 contrôles réussis. Une vérification distincte après nettoyage a couvert le lancement depuis le sous-répertoire, les deux types de devis, les montants historiques, les protections Apache, le PDF et l’affichage responsive dans Chrome. L’exercice vise un poste local avec JavaScript activé. L’impression papier et les navigateurs mobiles natifs restent hors des essais réalisés.
 
-Le dossier enseignant contient trois PDF et aucune photographie. Les deux JPEG locaux sont des illustrations génériques de remplacement, signalées sur les catalogues. Les conditions de stock et de rendez-vous sont reprises du sujet. Le périmètre couvre la consultation et les devis.
-
-## Tests et état
-
-La recette finale rassemble **133 contrôles réussis** sur données fictives. Les étapes pour la reproduire, les résultats par suite, les limites de validation et le guide de soutenance se trouvent dans le [guide technique](docs/technique.md). Le [plan de développement](docs/plan.md) retrace les étapes et leurs critères de validation.
+[Comprendre le parcours MVC](docs/technique.md) · [Consulter les scénarios, résultats et limites](docs/recette.md)
