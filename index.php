@@ -33,6 +33,8 @@ try {
         render('accueil', 'Accueil');
     } elseif ($page === 'devis') {
         (new DevisController(Database::connect($config), $config['tvaBp']))->formulaire();
+    } elseif (in_array($page, ['proforma', 'pdf'], true)) {
+        (new DevisController(Database::connect($config), $config['tvaBp']))->consulter($_GET['id'] ?? null, $page === 'pdf');
     } elseif (in_array($page, ['produits', 'prestations'], true)) {
         $catalogue = new CatalogueModel(Database::connect($config));
         (new CatalogueController($catalogue))->afficher($page === 'produits' ? 'produit' : 'prestation');

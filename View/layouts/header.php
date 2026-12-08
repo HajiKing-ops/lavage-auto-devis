@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> · Lavage Auto</title>
     <link rel="stylesheet" href="css/site.css">
+    <?php if ($view === 'proforma'): ?><link rel="stylesheet" href="css/document.css"><?php endif; ?>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>

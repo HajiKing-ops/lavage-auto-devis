@@ -37,6 +37,28 @@ final class DevisController
         $this->rediriger($id);
     }
 
+    public function consulter(mixed $valeur, bool $pdf): void
+    {
+        $id = is_string($valeur) ? filter_var($valeur, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+        $devis = $id && isset($_SESSION['devis'][$id]) ? (new DevisModel($this->db))->retrouver($id) : false;
+        if (!$devis) {
+            http_response_code(404);
+            render('erreur', 'Devis introuvable', ['message' => 'Ce devis est indisponible dans votre session.']);
+            return;
+        }
+        $reference = sprintf('LA-%06d', $id);
+        $instant = new DateTimeImmutable($devis['creeLe'], new DateTimeZone('UTC'));
+        $date = $instant->setTimezone(new DateTimeZone('Europe/Paris'))->format('d/m/Y à H:i');
+        ob_start();
+        require dirname(__DIR__) . '/View/document.php';
+        $document = ob_get_clean();
+        if ($pdf) {
+            (new PdfService())->telecharger($document, $reference);
+        } else {
+            render('proforma', "Devis $reference", ['id' => $id, 'document' => $document]);
+        }
+    }
+
     private function rediriger(int $id): void
     {
         header('Location: ?page=proforma&id=' . $id, true, 303);
