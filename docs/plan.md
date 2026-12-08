@@ -9,8 +9,8 @@
 | 6. Création | Validation, calcul exact, transaction, historique et accès par session | Implémenté |
 | 7. Document | HTML, impression et téléchargement du même devis | Implémenté |
 | 8. Revue | Accès aux fichiers, formulaires, navigation responsive et erreurs contrôlés | Revu, parcours en recette |
-$1133 contrôles réussis |
-| 10. Transmission | Installation reproductible et guide de soutenance en français | À faire |
+| 9. Recette | Résultats réels des tests consignés sur données isolées | 133 contrôles réussis |
+| 10. Transmission | Installation reproductible et guide de soutenance en français | Documenté et vérifié |
 
 ## Point de départ
 Branche main propre à fe262a2. Le README initial décrit un projet à réaliser, index.php est vide et les répertoires MVC contiennent des marqueurs Git. Le schéma comporte cinq tables InnoDB utf8mb4, quatre clés étrangères, deux clés primaires composites et deux triggers BEFORE. Les cinq tables étaient vides. Le délimiteur double point-virgule du script initial est valide et le script rétablit le point-virgule.
