@@ -12,11 +12,10 @@ function testDatabase(): PDO
     if (!is_string($name) || !preg_match('/^lavageauto_test_[a-z0-9_]+$/D', $name)) {
         throw new RuntimeException('Définir LAVAGE_TEST_DB avec une base dédiée lavageauto_test_...');
     }
-    return new PDO("mysql:host=127.0.0.1;port=3306;dbname=$name;charset=utf8mb4", 'root', '', [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
+    require_once dirname(__DIR__) . '/Config/Database.php';
+    $config = require dirname(__DIR__) . '/Config/Application.php';
+    $config['database'] = $name;
+    return Database::connect($config);
 }
 
 function verify(bool $condition, string $label): void

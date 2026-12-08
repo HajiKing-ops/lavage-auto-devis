@@ -45,6 +45,8 @@ try {
               "UPDATE Asso_4 SET deviPrix=-1 WHERE idDeviProfoma=$id"] as $sql) {
         verify(rejects($db, $sql, '23000'), 'prix négatif refusé');
     }
+    verify(rejects($db, "UPDATE produit SET prix=NULL WHERE idProduit=$product", '23000'), 'prix produit obligatoire');
+    verify(rejects($db, "UPDATE prestation SET prix=NULL WHERE idPrestation=$service", '23000'), 'prix prestation obligatoire');
 } finally {
     $db->rollBack();
 }
