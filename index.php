@@ -18,7 +18,9 @@ try {
     $config = require __DIR__ . '/Config/Application.php';
     require __DIR__ . '/vendor/autoload.php';
     ini_set('session.use_strict_mode', '1');
-    session_name('lavage_session');
+    // Deux bases ou installations locales peuvent attribuer le même numéro de devis.
+    $installation = hash('sha256', __DIR__ . '|' . $config['host'] . '|' . $config['port'] . '|' . $config['database']);
+    session_name('lavage_' . substr($installation, 0, 16));
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     session_start();
     $page = $_GET['page'] ?? 'accueil';

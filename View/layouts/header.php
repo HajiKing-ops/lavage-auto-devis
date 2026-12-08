@@ -13,9 +13,9 @@
     <nav class="wrap nav" aria-label="Navigation principale">
         <a class="brand" href="?page=accueil" aria-label="Lavage Auto, accueil"><span class="mark" aria-hidden="true">///</span> Lavage Auto</a>
         <div class="nav-links">
-            <a href="?page=prestations">Nos prestations</a>
-            <a href="?page=produits">Nos produits</a>
-            <a class="button" href="?page=devis">Faire un devis</a>
+            <a href="?page=prestations"<?= $title === 'Nos prestations' ? ' aria-current="page"' : '' ?>>Nos prestations</a>
+            <a href="?page=produits"<?= $title === 'Nos produits' ? ' aria-current="page"' : '' ?>>Nos produits</a>
+            <a class="button" href="?page=devis"<?= $view === 'devis' ? ' aria-current="page"' : '' ?>>Faire un devis</a>
         </div>
     </nav>
 </header>
