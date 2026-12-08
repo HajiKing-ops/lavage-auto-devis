@@ -1,6 +1,7 @@
-CREATE DATABASE LavageAuto;
-use LavageAuto;
-CREATE TABLE prestation(
+-- Sélectionner la base cible avant l'import. Compléter avec migration_001.sql.
+SET NAMES utf8mb4;
+SET default_storage_engine = InnoDB;
+CREATE TABLE IF NOT EXISTS prestation(
    idPrestation INT AUTO_INCREMENT,
    nomPrestation VARCHAR(50)  NOT NULL,
    caracteristique TEXT,
@@ -10,7 +11,7 @@ CREATE TABLE prestation(
    PRIMARY KEY(idPrestation)
 );
 
-CREATE TABLE deviProfoma(
+CREATE TABLE IF NOT EXISTS deviProfoma(
    idDeviProfoma INT AUTO_INCREMENT,
    nom VARCHAR(50) NOT NULL,
    prenom VARCHAR(50) NOT NULL,
@@ -20,7 +21,7 @@ CREATE TABLE deviProfoma(
    PRIMARY KEY(idDeviProfoma)
 );
 
-CREATE TABLE produit(
+CREATE TABLE IF NOT EXISTS produit(
    idProduit INT AUTO_INCREMENT,
    nomProduit VARCHAR(50)  NOT NULL,
    caracteristique TEXT,
@@ -30,7 +31,7 @@ CREATE TABLE produit(
    PRIMARY KEY(idProduit)
 );
 
-CREATE TABLE Asso_3(
+CREATE TABLE IF NOT EXISTS Asso_3(
    idPrestation INT,
    idDeviProfoma INT,
    deviPrix DECIMAL(8,2) NOT null,
@@ -39,7 +40,7 @@ CREATE TABLE Asso_3(
    FOREIGN KEY(idDeviProfoma) REFERENCES deviProfoma(idDeviProfoma)
 );
 
-CREATE TABLE Asso_4(
+CREATE TABLE IF NOT EXISTS Asso_4(
    idDeviProfoma INT,
    idProduit INT,
    quantite_ INT,
@@ -50,7 +51,7 @@ CREATE TABLE Asso_4(
 );
 
 DELIMITER ;;
-CREATE TRIGGER verifier_quantite_insert
+CREATE TRIGGER IF NOT EXISTS verifier_quantite_insert
     BEFORE INSERT
         ON Asso_4
         FOR EACH ROW 
@@ -61,7 +62,7 @@ CREATE TRIGGER verifier_quantite_insert
             END IF;
         END;;
 
-CREATE TRIGGER verifier_quantite_update
+CREATE TRIGGER IF NOT EXISTS verifier_quantite_update
     BEFORE UPDATE
         ON Asso_4
         FOR EACH ROW 
