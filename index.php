@@ -20,9 +20,16 @@ try {
     ini_set('session.use_strict_mode', '1');
     // Deux bases ou installations locales peuvent attribuer le même numéro de devis.
     $installation = hash('sha256', __DIR__ . '|' . $config['host'] . '|' . $config['port'] . '|' . $config['database']);
+    $sessions = __DIR__ . '/var/sessions-' . substr($installation, 0, 16);
+    if (!is_dir($sessions) && !mkdir($sessions, 0700, true) && !is_dir($sessions)) {
+        throw new RuntimeException('Stockage de session indisponible.');
+    }
+    session_save_path($sessions);
     session_name('lavage_' . substr($installation, 0, 16));
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
-    session_start();
+    if (!session_start()) {
+        throw new RuntimeException('Ouverture de session impossible.');
+    }
     $page = $_GET['page'] ?? 'accueil';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'POST' && $page === 'devis') {

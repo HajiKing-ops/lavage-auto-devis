@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $name = 'lavageauto_test_' + [Guid]::NewGuid().ToString('N')
 & $Mysql -u root -e "CREATE DATABASE $name CHARACTER SET utf8mb4"
 if ($LASTEXITCODE) { throw 'Création impossible' }
-foreach ($script in 'schema','migration_001','seed','seed') {
+foreach ($script in 'schema','migration_001','seed','schema','migration_001','seed') {
     & $Mysql -u root --default-character-set=utf8mb4 $name -e "source Database/$script.sql"
     if ($LASTEXITCODE) { throw "Échec de $script" }
 }
