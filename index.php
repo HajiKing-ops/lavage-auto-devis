@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    header('Location: Public/', true, 302);
+    exit;
+}
+
+require __DIR__ . '/View/layouts/functions.php';
+header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('Cache-Control: no-store');
+ini_set('display_errors', '0');
+
+try {
+    $config = require __DIR__ . '/Config/Application.php';
+    require __DIR__ . '/vendor/autoload.php';
+    ini_set('session.use_strict_mode', '1');
+    session_name('lavage_session');
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    session_start();
+    $page = $_GET['page'] ?? 'accueil';
+    $method = $_SERVER['REQUEST_METHOD'];
+    if ($method !== 'GET') {
+        header('Allow: GET');
+        http_response_code(405);
+        render('erreur', 'Méthode refusée', ['message' => 'Cette action est indisponible.']);
+    } else {
+        http_response_code(404);
+        render('erreur', 'Page introuvable', ['message' => 'Vérifiez le lien demandé.']);
+    }
+} catch (Throwable $error) {
+    error_log(sprintf('Lavage Auto : %s (%s) %s:%d', get_class($error), $error->getCode(), basename($error->getFile()), $error->getLine()));
+    http_response_code(500);
+    render('erreur', 'Service indisponible', ['message' => 'Veuillez réessayer dans quelques instants.']);
+}

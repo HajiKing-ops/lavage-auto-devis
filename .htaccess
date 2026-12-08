@@ -1,0 +1,5 @@
+# Protection supplémentaire si le dépôt est placé dans htdocs avec AllowOverride.
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(?:$|index\.php$|Public(?:/|$)) - [L]
+RewriteRule ^ - [F]
