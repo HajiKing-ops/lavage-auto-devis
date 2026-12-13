@@ -30,15 +30,24 @@ require_once __DIR__ . '/../Config/session.php';
 require_once __DIR__ . '/../Models/devisModel.php';
 $devisModel = new DevisModel($pdo);
 
-// A session stores each form token with NULL until its quotation is saved.
+// Each form stores its issue time and its saved quotation ID, which is NULL until commit.
 if (!isset($_SESSION['formulairesDevis'])) {
     $_SESSION['formulairesDevis'] = [];
+}
+
+// Drop expired unused forms only. Keep completed forms for retries and read-only access.
+$expiration = time() - DUREE_FORMULAIRE_DEVIS;
+foreach ($_SESSION['formulairesDevis'] as $jetonSession => $formulaire) {
+    if ($formulaire['idDevis'] === null && $formulaire['emisLe'] <= $expiration) {
+        unset($_SESSION['formulairesDevis'][$jetonSession]);
+    }
 }
 
 // GET and HEAD with an identifier are read-only. Check session ownership before reading customer data.
 if (isset($_GET['id'])) {
     $idDevis = lireEntierDevis($_GET['id']);
-    if ($idDevis === false || !in_array($idDevis, $_SESSION['formulairesDevis'], true)) {
+    $idsAutorises = array_column($_SESSION['formulairesDevis'], 'idDevis');
+    if ($idDevis === false || !in_array($idDevis, $idsAutorises, true)) {
         reponseDevis(404, 'Ce devis est indisponible.');
     }
 
@@ -142,15 +151,16 @@ if ($methode === 'POST') {
     $jetonRecu = $_POST['jeton'] ?? null;
     $jetonValide = false;
     if (is_string($jetonRecu) && preg_match('/\A[a-f0-9]{64}\z/', $jetonRecu)) {
-        foreach ($_SESSION['formulairesDevis'] as $jetonSession => $idEnregistre) {
+        foreach ($_SESSION['formulairesDevis'] as $jetonSession => $formulaire) {
             if (hash_equals($jetonSession, $jetonRecu)) {
+                $idEnregistre = $formulaire['idDevis'];
                 $jetonValide = true;
                 break;
             }
         }
     }
     if (!$jetonValide) {
-        reponseDevis(403, 'Ce formulaire est invalide. Ouvrez un nouveau formulaire de devis.');
+        reponseDevis(403, 'Ce formulaire est invalide ou expiré. Ouvrez un nouveau formulaire de devis.');
     }
 
     // A repeat uses the same saved ID. PHP's session lock keeps two POST requests from saving it together.
@@ -235,7 +245,7 @@ if ($methode === 'POST') {
             $idDevis = $devisModel->creerDevis($client, $categorie, $idArticle, $quantite, $prixAttendu, TAUX_TVA_BP);
 
             // The model has committed. Record the ID for retries and for the read-only confirmation.
-            $_SESSION['formulairesDevis'][$jetonRecu] = $idDevis;
+            $_SESSION['formulairesDevis'][$jetonRecu]['idDevis'] = $idDevis;
             redirigerVersDevis($idDevis);
         } catch (DomainException $erreur) {
             // These messages come from the model's explicit business checks.
@@ -264,7 +274,7 @@ try {
         $jeton = $jetonRecu;
     } elseif ($methode === 'GET') {
         $jeton = bin2hex(random_bytes(32));
-        $_SESSION['formulairesDevis'][$jeton] = null;
+        $_SESSION['formulairesDevis'][$jeton] = ['emisLe' => time(), 'idDevis' => null];
     }
 } catch (Throwable $erreur) {
     erreurInterneDevis($erreur);

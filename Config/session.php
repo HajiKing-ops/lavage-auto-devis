@@ -1,8 +1,9 @@
 <?php
 
 // A session stores data on the server. PHP's cookie tells it which session belongs to this browser.
-// Separate the cookies by installation and database because each database can reuse quotation IDs.
-$installation = __DIR__ . '|' . $host . '|' . $port . '|' . $database;
+// Separate cookies by installation, database and maintenance revision.
+// A restored database may reuse IDs, so the revision allows the site to start new sessions.
+$installation = __DIR__ . '|' . $host . '|' . $port . '|' . $database . '|' . REVISION_SESSION_DEVIS;
 session_name('lavage_' . substr(hash('sha256', $installation), 0, 16));
 
 // Accept an ID from a cookie only if PHP has already created that session.
