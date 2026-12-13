@@ -56,11 +56,15 @@ require_once __DIR__ . '/layouts/header.php';
                     <select id="article" name="article" required disabled>
                         <option value="">Sélectionner un article</option>
                     </select>
+                    <p class="form-message" id="message-article" role="status"></p>
                 </div>
                 <!-- Keep quantity hidden and disabled until the JavaScript enables it for products. -->
                 <div class="form-field" id="champ-quantite" hidden>
                     <label for="quantite">Quantité</label>
-                    <input type="number" id="quantite" name="quantite" min="1" step="1" value="1" required disabled>
+                    <!-- The maximum is the largest value the signed INT column can store. -->
+                    <input type="number" id="quantite" name="quantite" min="1" max="2147483647"
+                           step="1" aria-describedby="message-quantite" required disabled>
+                    <p class="form-message" id="message-quantite" role="status"></p>
                 </div>
             </div>
         </fieldset>
@@ -69,7 +73,14 @@ require_once __DIR__ . '/layouts/header.php';
     <section class="quote-summary" aria-labelledby="titre-estimation">
         <h2 id="titre-estimation">Estimation</h2>
 
-        <!-- The list pairs each label with its future value. A dash means no amount has been calculated. -->
+        <!-- JavaScript fills this area with text from the selected option. -->
+        <div class="article-resume" id="article-resume" hidden>
+            <p><strong id="article-nom"></strong></p>
+            <p id="article-description"></p>
+            <p>Prix unitaire HT : <strong id="prix-unitaire">—</strong></p>
+        </div>
+
+        <!-- The list pairs each label with its preview value. A dash means no amount has been calculated. -->
         <dl class="estimate" aria-live="polite">
             <dt>Total HT</dt>
             <dd id="total-ht">—</dd>
@@ -80,6 +91,7 @@ require_once __DIR__ . '/layouts/header.php';
             <dt class="estimate-total">Total TTC</dt>
             <dd class="estimate-total" id="total-ttc">—</dd>
         </dl>
+        <p class="form-message" id="message-estimation" role="status"></p>
 
         <!-- Submission stays disabled until PHP can validate and save a quotation safely. -->
         <button class="button" type="submit" id="etablir" aria-describedby="devis-indisponible" disabled>Établir le devis</button>
@@ -107,5 +119,8 @@ require_once __DIR__ . '/layouts/header.php';
         <?php endforeach; ?>
     </select>
 </template>
+
+<!-- defer waits for the page and both templates to be available before running the script. -->
+<script src="Public/js/devis.js" defer></script>
 
 <?php require_once __DIR__ . '/layouts/footer.php'; ?>

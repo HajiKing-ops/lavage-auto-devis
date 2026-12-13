@@ -365,6 +365,36 @@ legend {
     font-size: 1.55rem;
 }
 
+/* Show the selected item's information above the totals. */
+.article-resume {
+    margin-top: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #65818e;
+    overflow-wrap: anywhere;
+}
+
+.article-resume p + p {
+    margin-top: 0.3rem;
+}
+
+/* Leave no extra space when a status message is empty. */
+.form-message {
+    color: #962e20;
+    font-size: 0.9rem;
+}
+
+.form-message:not(:empty) {
+    margin-top: 0.4rem;
+}
+
+.quote-summary .form-message {
+    color: #ffd2be;
+}
+
+.quote-summary .form-message:not(:empty) {
+    margin-bottom: 0.8rem;
+}
+
 .estimate {
     /* Two columns keep the labels and their amounts aligned. */
     display: grid;
