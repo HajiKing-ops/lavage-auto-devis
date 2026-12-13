@@ -107,15 +107,24 @@ if (isset($_GET['id'])) {
         reponseDevis(409, 'Le taux de TVA enregistré pour ce devis est indisponible.');
     }
     $montantsAffiches = [];
-    foreach (['totalHtCentimes', 'tvaCentimes', 'totalTtcCentimes'] as $champ) {
+    $montantsEnregistres = [];
+    foreach (['ht' => 'totalHtCentimes', 'tva' => 'tvaCentimes', 'ttc' => 'totalTtcCentimes'] as $cle => $champ) {
         $centimes = filter_var($devis[$champ], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         if ($centimes === false) {
             reponseDevis(409, 'Les montants enregistrés pour ce devis sont indisponibles.');
         }
+        $montantsEnregistres[$cle] = $centimes;
         $montantsAffiches[$champ] = formaterCentimesDevis($centimes) . ' €';
     }
-    // Check that the stored amounts agree with one another before displaying them.
-    if ((int) $devis['totalTtcCentimes'] - (int) $devis['tvaCentimes'] !== (int) $devis['totalHtCentimes']) {
+
+    // Check all three totals against the saved unit price, quantity and VAT rate.
+    // The check uses the same rounding as creation. It never replaces or updates a stored amount.
+    try {
+        $montantsAttendus = $devisModel->calculerMontants($ligne['deviPrix'], $quantiteAffichee, $tauxBp);
+    } catch (Throwable $erreur) {
+        erreurInterneDevis($erreur);
+    }
+    if ($montantsEnregistres !== $montantsAttendus) {
         reponseDevis(409, 'Les montants enregistrés pour ce devis sont incohérents.');
     }
     $tauxAffiche = rtrim(rtrim(formaterCentimesDevis($tauxBp), '0'), ',') . ' %';
@@ -124,10 +133,22 @@ if (isset($_GET['id'])) {
         // Authorization is complete. Release the session lock while Dompdf renders the file.
         session_write_close();
 
-        // Start a buffer so the shared template writes into a string instead of the HTTP response.
+        // Keep PHP warnings in the server log and out of the PDF input and response.
+        ini_set('display_errors', '0');
+        $fragment = __DIR__ . '/../View/layouts/documentDevis.php';
+        if (!is_readable($fragment)) {
+            erreurPdfDevis(new RuntimeException('PDF document template unavailable.'));
+        }
+
+        // Capture the shared template as HTML. Discard partial output if it cannot be rendered.
         ob_start();
-        require __DIR__ . '/../View/layouts/documentDevis.php';
-        $documentHtml = ob_get_clean();
+        try {
+            require $fragment;
+            $documentHtml = ob_get_clean();
+        } catch (Throwable $erreur) {
+            ob_end_clean();
+            erreurPdfDevis($erreur);
+        }
         envoyerPdfDevis($documentHtml, $idDevis, $methode);
     }
 
@@ -306,6 +327,8 @@ function formaterCentimesDevis(int $centimes): string
 // Generate the attachment only after the quotation and the session have been checked.
 function envoyerPdfDevis(string $documentHtml, int $idDevis, string $methode): void
 {
+    // Hold any unexpected library output until the PDF bytes have been checked.
+    ob_start();
     try {
         // Composer reads the requirements in composer.json and the exact versions in composer.lock.
         // It installs Dompdf and its dependencies in vendor. Its autoloader loads the library classes.
@@ -316,7 +339,11 @@ function envoyerPdfDevis(string $documentHtml, int $idDevis, string $methode): v
         require_once $autoload;
 
         // PHP reads only this local stylesheet and puts it into the document for Dompdf.
-        $css = file_get_contents(__DIR__ . '/../Public/css/proforma.css');
+        $cheminCss = __DIR__ . '/../Public/css/proforma.css';
+        if (!is_readable($cheminCss)) {
+            throw new RuntimeException('PDF stylesheet unavailable.');
+        }
+        $css = file_get_contents($cheminCss);
         if ($css === false) {
             throw new RuntimeException('PDF stylesheet unavailable.');
         }
@@ -343,10 +370,10 @@ function envoyerPdfDevis(string $documentHtml, int $idDevis, string $methode): v
             throw new RuntimeException('Invalid PDF output.');
         }
     } catch (Throwable $erreur) {
-        // Log the error class and code privately. Do not send a partial attachment.
-        error_log('Lavage Auto PDF error: ' . get_class($erreur) . ' / ' . $erreur->getCode());
-        reponseDevis(500, 'Le PDF du devis est indisponible. Veuillez réessayer plus tard.');
+        ob_end_clean();
+        erreurPdfDevis($erreur);
     }
+    ob_end_clean();
 
     // The safe filename contains only the validated number. HEAD returns the same headers without a body.
     header('Content-Type: application/pdf');
@@ -357,6 +384,13 @@ function envoyerPdfDevis(string $documentHtml, int $idDevis, string $methode): v
         echo $contenuPdf;
     }
     exit;
+}
+
+// Log only the error class and code. Return a French error before sending attachment headers.
+function erreurPdfDevis(Throwable $erreur): void
+{
+    error_log('Lavage Auto PDF error: ' . get_class($erreur) . ' / ' . $erreur->getCode());
+    reponseDevis(500, 'Le PDF du devis est indisponible. Veuillez réessayer plus tard.');
 }
 
 // Complete the session update before sending a 303. Refreshing then repeats the GET, not the POST.

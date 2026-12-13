@@ -111,8 +111,9 @@ class DevisModel
         return $statement->fetch();
     }
 
-    // Return the official totals in integer cents using the trusted database price.
-    private function calculerMontants(string $prix, int $quantite, int $tauxBp): array
+    // Return the totals in cents from validated database values.
+    // Creation uses the locked catalogue price. A document check uses only archived values.
+    public function calculerMontants(string $prix, int $quantite, int $tauxBp): array
     {
         // On 64-bit PHP the price, quantity and SMALLINT UNSIGNED rate ranges keep TTC within PHP_INT_MAX.
         if (PHP_INT_SIZE < 8 || $tauxBp < 0 || $tauxBp > 65535) {
