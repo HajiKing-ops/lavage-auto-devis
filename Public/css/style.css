@@ -1,0 +1,488 @@
+/* General styles */
+:root {
+    /* Reuse the same colours across pages so the palette can be changed here. */
+    --ink: #142a36;
+    --muted: #475f6d;
+    --navy: #102a38;
+    --accent: #b6efe2;
+    --background: #f1f5f6;
+    --paper: #fff;
+    --border: #cbd9de;
+    --focus: #1956c3;
+}
+
+/* Include borders and padding in each element's width. */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font: 1rem/1.6 system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--background);
+}
+
+.container {
+    width: calc(100% - 3rem);
+    max-width: 72rem;
+    margin: 0 auto;
+}
+
+/* Let the main area fill spare space so the footer sits below short pages. */
+.page {
+    flex: 1;
+    padding: 2.75rem 0 4rem;
+}
+
+h1, h2, p {
+    margin: 0;
+}
+
+h1, h2 {
+    line-height: 1.15;
+}
+
+h1 {
+    /* Grow with the viewport, within the minimum and maximum sizes. */
+    font-size: clamp(2.15rem, 5vw, 3.75rem);
+    letter-spacing: -0.035em;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+}
+
+/* Show keyboard focus without changing the layout of nearby elements. */
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
+.skip-link {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.6rem 1rem;
+    color: var(--ink);
+    background: var(--paper);
+    transform: translateY(-180%);
+    z-index: 1;
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* Header and navigation */
+.site-header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Flexbox places the name and navigation in one row and lets them wrap. */
+.header-row, .site-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.header-row {
+    min-height: 5rem;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    padding: 0.75rem 0;
+}
+
+.brand {
+    color: var(--ink);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    text-decoration: none;
+}
+
+.site-nav {
+    gap: 0.25rem;
+}
+
+.site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 0.45rem;
+    color: var(--ink);
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.site-nav a:hover, .site-nav a[aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
+
+.site-nav .nav-quote {
+    margin-left: 0.3rem;
+    color: var(--paper);
+    background: var(--navy);
+}
+
+/* Homepage */
+.hero {
+    /* Grid gives the introduction and the illustration their own columns. */
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--navy);
+    color: var(--paper);
+}
+
+.hero-copy {
+    padding: clamp(1.75rem, 5vw, 4rem);
+}
+
+.hero h1 {
+    font-size: clamp(2.5rem, 5.2vw, 4.65rem);
+    max-width: 8em;
+}
+
+.hero h1 span {
+    color: var(--accent);
+}
+
+.hero p {
+    max-width: 30rem;
+    margin: 1.25rem 0 1.8rem;
+    color: #d7e8ee;
+}
+
+.hero-image {
+    /* Cover fills the image area and crops the edges without stretching the image. */
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: 63% center;
+}
+
+.home-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.home-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    color: var(--ink);
+    background: var(--paper);
+    text-decoration: none;
+}
+
+.home-link strong {
+    font-size: 1.25rem;
+}
+
+.home-link:hover strong {
+    text-decoration: underline;
+}
+
+.home-link-text {
+    display: block;
+    margin-top: 0.3rem;
+    color: var(--muted);
+}
+
+.link-arrow {
+    font-size: 1.4rem;
+}
+
+/* Catalogue cards */
+.page-intro {
+    max-width: 45rem;
+    margin: 0 0 1.8rem;
+}
+
+.page-intro p {
+    margin-top: 0.65rem;
+    color: var(--muted);
+}
+
+.catalogue-note {
+    font-size: 0.9rem;
+}
+
+.catalogue-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+}
+
+.catalogue-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.8rem;
+    background: var(--paper);
+}
+
+.catalogue-card img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    object-fit: cover;
+}
+
+.card-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.card-content h2 {
+    font-size: 1.3rem;
+}
+
+.characteristics {
+    /* Keep the line breaks in lists of product contents. */
+    white-space: pre-line;
+    margin: 0.65rem 0 1rem;
+    color: var(--muted);
+}
+
+.card-price {
+    /* Use spare vertical space above the price so it sits at the bottom of the card. */
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 1.4rem;
+    font-weight: 750;
+}
+
+.card-price span {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.notice {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--paper);
+}
+
+/* Quotation form */
+.quote-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.form-panel, .quote-summary {
+    border-radius: 0.8rem;
+    padding: clamp(1rem, 3vw, 2rem);
+}
+
+.form-panel {
+    border: 1px solid var(--border);
+    background: var(--paper);
+}
+
+fieldset {
+    /* Remove the browser frame while keeping the accessible field group and legend. */
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+fieldset + fieldset {
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+}
+
+legend {
+    margin-bottom: 0.75rem;
+    padding: 0;
+    font-size: 1.25rem;
+    font-weight: 750;
+}
+
+.contact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem 1rem;
+}
+
+.field-wide {
+    grid-column: 1 / -1;
+}
+
+.form-field label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 650;
+}
+
+.form-field input, .form-field select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid #728993;
+    border-radius: 0.4rem;
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+}
+
+.form-field :disabled {
+    background: var(--background);
+    color: var(--muted);
+}
+
+.quote-summary {
+    color: var(--paper);
+    background: var(--navy);
+}
+
+.quote-summary h2 {
+    font-size: 1.55rem;
+}
+
+.estimate {
+    /* Two columns keep the labels and their amounts aligned. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.65rem 1rem;
+    margin: 1.25rem 0;
+}
+
+.estimate dd {
+    margin: 0;
+    text-align: right;
+}
+
+.estimate-total {
+    padding-top: 0.65rem;
+    border-top: 1px solid #65818e;
+    color: var(--accent);
+    font-weight: 750;
+}
+
+.quote-note {
+    margin-top: 0.65rem;
+    color: #d7e8ee;
+    font-size: 0.9rem;
+}
+
+/* Buttons */
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.15rem;
+    border: 1px solid transparent;
+    border-radius: 0.45rem;
+    font: inherit;
+    font-weight: 750;
+    color: var(--paper);
+    background: var(--navy);
+    text-decoration: none;
+}
+
+.button-accent, .quote-summary .button {
+    color: var(--navy);
+    background: var(--accent);
+}
+
+.button-accent:hover {
+    background: #d7faf2;
+}
+
+.hero .button:focus-visible, .quote-summary .button:focus-visible {
+    outline-color: var(--accent);
+}
+
+.quote-summary .button {
+    width: 100%;
+}
+
+.quote-summary .button:disabled {
+    color: var(--ink);
+    background: #cfdbdf;
+}
+
+/* Footer */
+.site-footer {
+    border-top: 1px solid var(--border);
+    background: var(--paper);
+}
+
+.footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 1.1rem 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Responsive layout: reduce the number of columns as the screen gets narrower. */
+@media (max-width: 56rem) {
+    .catalogue-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .quote-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 40rem) {
+    .container {
+        width: calc(100% - 2rem);
+    }
+
+    .page {
+        padding: 1.5rem 0 2.5rem;
+    }
+
+    .site-nav {
+        width: 100%;
+    }
+
+    .site-nav a {
+        padding-inline: 0.65rem;
+    }
+
+    .site-nav .nav-quote {
+        margin-left: 0;
+    }
+
+    .hero, .home-links, .catalogue-grid, .contact-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-image {
+        height: auto;
+        aspect-ratio: 16 / 9;
+    }
+}
