@@ -1,17 +1,21 @@
-# L'exercice XAMPP et les devis sont réservés au poste local.
+# Only this computer can access the application through Apache.
 Require local
+
+# Do not list directory contents or guess filenames from partial URLs.
 Options -Indexes -MultiViews
-DirectoryIndex disabled
+DirectoryIndex index.php
+
+# Keep PHP error details in the server log and hide them from visitors.
 php_flag display_errors Off
 php_flag log_errors On
 Header unset X-Powered-By
 RewriteEngine On
 
-# Apache conserve l'URL du navigateur et exécute le point d'entrée de Public.
-RewriteRule ^(?:index\.php)?$ Public/index.php [END]
+# Allow the project URL and the root PHP entry point.
+RewriteRule ^(?:index\.php)?$ - [END]
 
-# Seules les ressources du site sont servies. Les chemins du catalogue restent relatifs.
-RewriteRule ^(css/[A-Za-z0-9_-]+\.css|js/[A-Za-z0-9_-]+\.js|images/[A-Za-z0-9_-]+\.jpg)$ Public/$1 [END]
+# Allow only the static files the pages need from the public folders.
+RewriteRule ^Public/(css/[A-Za-z0-9_-]+\.css|js/[A-Za-z0-9_-]+\.js|images/[A-Za-z0-9_-]+\.jpg)$ - [END]
 
-# Tout autre chemin, y compris un accès direct à Public ou aux fichiers internes, est refusé.
+# Block direct requests for internal files, including SQL, sessions and Git.
 RewriteRule ^ - [F]

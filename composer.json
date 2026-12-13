@@ -8,8 +8,5 @@
         "ext-pdo_mysql": "*",
         "ext-mbstring": "*",
         "dompdf/dompdf": "^3.1"
-    },
-    "autoload": {
-        "classmap": ["Config/Database.php", "Controllers/", "Models/", "Services/"]
     }
 }

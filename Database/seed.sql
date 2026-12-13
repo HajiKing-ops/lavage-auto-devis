@@ -1,6 +1,11 @@
+-- Read accented catalogue text as UTF-8.
 SET NAMES utf8mb4;
+-- Group all eleven inserts so they can be saved together.
 START TRANSACTION;
 
+-- Add the six products. The characteristics are for the catalogue and the description is for the quotation.
+-- Each INSERT skips the article when its name already exists in the same table.
+-- The image paths point to a shared product illustration.
 INSERT INTO produit (nomProduit, caracteristique, prix, description, img)
 SELECT 'Coffret lavage normal', 'Le coffret lavage normal, permet un lavage simple pour l’extérieur de votre véhicule.
 Il est composé de :
@@ -49,6 +54,8 @@ SELECT 'Cire lustrante', 'Cette cire s’applique sur une carrosserie sèche et 
        'Sous réserve de stock disponible. Pas de livraison possible, passez en magasin.', 'images/entretien.jpg'
 WHERE NOT EXISTS (SELECT 1 FROM produit WHERE nomProduit = 'Cire lustrante');
 
+-- Add the five services with the same name check and a shared service illustration.
+-- The quotation descriptions include the estimated times and appointment conditions.
 INSERT INTO prestation (nomPrestation, caracteristique, prix, description, img)
 SELECT 'Lavage extérieur', 'Le lavage extérieur est l’étape indispensable pour une brillance incomparable et un entretien total de votre véhicule.
 Carrosserie, vitres et pare-brise et jantes.', 69.00,
@@ -77,4 +84,5 @@ SELECT 'Lustrage intégral', 'Il regroupe de multiples techniques qui cherchent 
        'Temps estimé : 2 heures. prise de rendez-vous nécessaire. NB : Nécessite un lavage extérieur au préalable.', 'images/lavage.jpg'
 WHERE NOT EXISTS (SELECT 1 FROM prestation WHERE nomPrestation = 'Lustrage intégral');
 
+-- Save the new catalogue rows together after all inserts have succeeded.
 COMMIT;
