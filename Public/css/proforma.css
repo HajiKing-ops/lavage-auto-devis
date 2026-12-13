@@ -1,0 +1,186 @@
+/* The same document rules are used on screen, on paper and in Dompdf. */
+.proforma {
+    color: #142a36;
+    background: #fff;
+    font: 10pt/1.5 "DejaVu Sans", Arial, sans-serif;
+}
+
+.proforma h1, .proforma h2, .proforma p {
+    margin: 0;
+}
+
+.proforma-header {
+    padding-bottom: 12pt;
+    border-bottom: 2pt solid #102a38;
+}
+
+.proforma .proforma-brand {
+    margin-bottom: 5pt;
+    color: #145b55;
+    font-size: 13pt;
+    font-weight: bold;
+}
+
+.proforma h1 {
+    margin-bottom: 7pt;
+    color: #102a38;
+    font-size: 26pt;
+    line-height: 1.12;
+    letter-spacing: normal;
+}
+
+.proforma-date {
+    display: inline-block;
+    margin-left: 12pt;
+}
+
+.proforma-section {
+    margin-top: 16pt;
+    word-wrap: break-word;
+}
+
+.proforma h2, .proforma-totaux caption {
+    margin-bottom: 7pt;
+    color: #102a38;
+    font-size: 12pt;
+    font-weight: bold;
+    text-align: left;
+}
+
+/* Preserve line breaks in escaped text. Long entries may wrap within the document. */
+#adresse-client, .proforma-description {
+    white-space: pre-line;
+}
+
+.proforma-article, .proforma-totaux {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.proforma-article th, .proforma-article td, .proforma-totaux th, .proforma-totaux td {
+    padding: 6pt;
+    border-bottom: 1px solid #cbd9de;
+    text-align: left;
+    vertical-align: top;
+    word-wrap: break-word;
+}
+
+.proforma-article thead {
+    background: #e8f4f1;
+    color: #102a38;
+}
+
+.proforma-category {
+    display: block;
+    color: #475f6d;
+    font-size: 9pt;
+}
+
+.proforma-article .proforma-quantity {
+    width: 16%;
+    text-align: center;
+}
+
+.proforma-article .proforma-price {
+    width: 24%;
+    text-align: right;
+}
+
+.proforma .proforma-description {
+    margin-top: 7pt;
+}
+
+/* Keep the financial summary together if a long description adds a printed page. */
+.proforma-totaux {
+    width: 58%;
+    margin: 16pt 0 0 auto;
+    page-break-inside: avoid;
+}
+
+.proforma-totaux th {
+    width: 48%;
+}
+
+.proforma-totaux td {
+    text-align: right;
+}
+
+.proforma-total {
+    background: #d7f4ec;
+    color: #102a38;
+    font-size: 12pt;
+    font-weight: bold;
+}
+
+/* Screen styles add space around the document and keep the three actions easy to use. */
+.proforma-page {
+    max-width: 54rem;
+    margin: 0 auto;
+}
+
+.proforma-page .proforma {
+    padding: 2rem;
+    border: 1px solid #cbd9de;
+    border-radius: 0.8rem;
+}
+
+.proforma-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.proforma-actions button {
+    cursor: pointer;
+}
+
+@media screen and (max-width: 40rem) {
+    .proforma-page .proforma {
+        padding: 0.8rem;
+    }
+
+    .proforma h1 {
+        font-size: 20pt;
+    }
+
+    .proforma-totaux {
+        width: 100%;
+    }
+}
+
+/* Use A4 margins and remove surrounding page controls from the printed document. */
+@page {
+    size: A4 portrait;
+    margin: 16mm;
+}
+
+@media print {
+    .site-header, .site-footer, .skip-link, .proforma-controls {
+        display: none;
+    }
+
+    body {
+        display: block;
+        margin: 0;
+        min-height: 0;
+        background: #fff;
+    }
+
+    .page, .proforma-page {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .proforma-page .proforma {
+        padding: 0;
+        border: 0;
+    }
+
+    .proforma-total th, .proforma-total td {
+        border-top: 1pt solid #102a38;
+    }
+}
