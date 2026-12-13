@@ -51,12 +51,13 @@ switch ($page) {
 }
 
 // Each break leaves the switch as soon as the correct path has been chosen.
-// Load the chosen controller once it exists. It will prepare the data and display the view.
-if (is_file($controller)) {
-    require_once $controller;
-} else {
-    // Temporary routing check while controllers are being built. Remove this branch later.
-    // At this point $page is one of the four allowed names.
+// A missing controller is an application error. Show a generic message and stop.
+if (!is_file($controller)) {
+    http_response_code(500);
     header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Route sélectionnée : ' . $page . '. Page en préparation.';
+    echo 'Cette page est indisponible. Veuillez réessayer plus tard.';
+    exit;
 }
+
+// Load the selected controller once so it can prepare the data and display the view.
+require_once $controller;
