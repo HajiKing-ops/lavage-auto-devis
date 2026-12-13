@@ -35,10 +35,13 @@ try {
 
 // The included view can read $produits and $prestations as ordinary PHP variables.
 $view = __DIR__ . '/../View/devis.php';
-if (is_file($view)) {
-    require_once $view;
-} else {
-    // Temporary response until the form view is added in Stage 6.
+// Treat a missing view as an application error and keep file paths private.
+if (!is_file($view)) {
+    http_response_code(500);
     header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Faire un devis : page en préparation.';
+    echo 'Cette page est indisponible. Veuillez réessayer plus tard.';
+    exit;
 }
+
+// Load the fixed view once in the controller's scope.
+require_once $view;

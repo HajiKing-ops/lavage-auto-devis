@@ -22,10 +22,13 @@ try {
 
 // The included view can read $produits because it runs in the same scope as this controller.
 $view = __DIR__ . '/../View/produits.php';
-if (is_file($view)) {
-    require_once $view;
-} else {
-    // Temporary response until the catalogue view is added in Stage 6.
+// Treat a missing view as an application error and keep file paths private.
+if (!is_file($view)) {
+    http_response_code(500);
     header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Nos produits : page en préparation.';
+    echo 'Cette page est indisponible. Veuillez réessayer plus tard.';
+    exit;
 }
+
+// Load the fixed view once in the controller's scope.
+require_once $view;

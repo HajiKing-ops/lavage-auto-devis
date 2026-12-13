@@ -4,11 +4,13 @@
 // __DIR__ is the Controllers folder. The path goes up one level to find the view.
 $view = __DIR__ . '/../View/accueil.php';
 
-if (is_file($view)) {
-    // Load the view once to display the homepage.
-    require_once $view;
-} else {
-    // Temporary response until the homepage view is added in Stage 6.
+// Treat a missing view as an application error and keep file paths private.
+if (!is_file($view)) {
+    http_response_code(500);
     header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Accueil : page en préparation.';
+    echo 'Cette page est indisponible. Veuillez réessayer plus tard.';
+    exit;
 }
+
+// Load the fixed view once in the controller's scope.
+require_once $view;
