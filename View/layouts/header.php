@@ -10,6 +10,10 @@
     <title><?= htmlspecialchars($titrePage, ENT_QUOTES, 'UTF-8') ?> | Lavage Auto</title>
     <!-- Relative URLs work under either project folder name in XAMPP. -->
     <link rel="stylesheet" href="Public/css/style.css">
+    <?php if (!empty($afficherProforma)): ?>
+        <!-- Only the saved quotation page needs the document and print styles. -->
+        <link rel="stylesheet" href="Public/css/proforma.css">
+    <?php endif; ?>
 </head>
 <body>
 <!-- Keyboard users can move straight to the page content. -->

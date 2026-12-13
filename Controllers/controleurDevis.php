@@ -2,9 +2,25 @@
 
 // This controller reads HTTP requests, validates the form and chooses which quotation view to show.
 $methode = $_SERVER['REQUEST_METHOD'];
-if ($methode !== 'GET' && $methode !== 'HEAD' && $methode !== 'POST') {
-    header('Allow: GET, HEAD, POST');
-    reponseDevis(405, 'Cette méthode n’est pas autorisée.');
+if ($methode !== 'GET' && $methode !== 'HEAD') {
+    // A saved document is read-only. Only the form route accepts a POST.
+    if (isset($_GET['id']) || isset($_GET['format'])) {
+        header('Allow: GET, HEAD');
+        reponseDevis(405, 'Cette méthode n’est pas autorisée pour un devis enregistré.');
+    }
+    if ($methode !== 'POST') {
+        header('Allow: GET, HEAD, POST');
+        reponseDevis(405, 'Cette méthode n’est pas autorisée.');
+    }
+}
+
+// Only these two fixed formats are supported. A format parameter always needs a quotation ID.
+$format = $_GET['format'] ?? 'html';
+if ($format !== 'html' && $format !== 'pdf') {
+    reponseDevis(400, 'Ce format de devis n’est pas disponible.');
+}
+if (isset($_GET['format']) && !isset($_GET['id'])) {
+    reponseDevis(404, 'Ce devis est indisponible.');
 }
 
 // These fixed paths start from the controller's folder. The models share the same PDO connection.
@@ -21,9 +37,6 @@ if (!isset($_SESSION['formulairesDevis'])) {
 
 // GET and HEAD with an identifier are read-only. Check session ownership before reading customer data.
 if (isset($_GET['id'])) {
-    if ($methode === 'POST') {
-        reponseDevis(400, 'Utilisez le formulaire pour établir un devis.');
-    }
     $idDevis = lireEntierDevis($_GET['id']);
     if ($idDevis === false || !in_array($idDevis, $_SESSION['formulairesDevis'], true)) {
         reponseDevis(404, 'Ce devis est indisponible.');
@@ -39,12 +52,51 @@ if (isset($_GET['id'])) {
         erreurInterneDevis($erreur);
     }
 
-    // An older or incomplete quotation may lack required values. Do not turn missing amounts into zeros.
-    if (count($lignes) !== 1 || $devis['creeLe'] === null || $devis['nomArticle'] === null
-        || $devis['nomArticle'] === '' || $devis['tauxTvaBp'] === null) {
+    // Validate the same saved information for both outputs. An older quotation can lack these fields.
+    if ((int) $devis['idDeviProfoma'] !== $idDevis || count($lignes) !== 1
+        || $devis['creeLe'] === null || $devis['nomArticle'] === null || trim($devis['nomArticle']) === '') {
         reponseDevis(409, 'Ce devis ne contient pas toutes les informations nécessaires.');
     }
+
+    // Read the stored UTC time, check the date is valid, then show that instant in Paris time.
+    $dateUtc = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $devis['creeLe'], new DateTimeZone('UTC'));
+    if ($dateUtc === false || $dateUtc->format('Y-m-d H:i:s') !== $devis['creeLe']) {
+        reponseDevis(409, 'La date enregistrée pour ce devis est indisponible.');
+    }
+    $dateParis = $dateUtc->setTimezone(new DateTimeZone('Europe/Paris'));
+    $dateAffichee = $dateParis->format('d/m/Y à H:i');
+
+    // A product needs a saved positive quantity. A service has one unit and no quantity column.
     $ligne = $lignes[0];
+    if ((int) $ligne['idArticle'] < 1 || !preg_match('/\A[0-9]{1,6}\.[0-9]{2}\z/', (string) $ligne['deviPrix'])) {
+        reponseDevis(409, 'L’article enregistré pour ce devis est indisponible.');
+    }
+    if ($ligne['categorie'] === 'produit') {
+        $categorieAffichee = 'Produit';
+        $quantiteAffichee = (int) $ligne['quantite_'];
+        if ($quantiteAffichee < 1) {
+            reponseDevis(409, 'La quantité enregistrée pour ce devis est indisponible.');
+        }
+    } elseif ($ligne['categorie'] === 'prestation' && $ligne['quantite_'] === null) {
+        $categorieAffichee = 'Prestation';
+        $quantiteAffichee = 1;
+    } else {
+        reponseDevis(409, 'L’article enregistré pour ce devis est indisponible.');
+    }
+
+    // DECIMAL supplies the archived unit price as digits. Format it without using a float.
+    $partiesPrix = explode('.', $ligne['deviPrix']);
+    $prixUnitaireAffiche = formaterCentimesDevis((int) $partiesPrix[0] * 100 + (int) $partiesPrix[1]) . ' €';
+    $descriptionAffichee = $devis['descriptionArticle'];
+    if ($descriptionAffichee === null || trim($descriptionAffichee) === '') {
+        $descriptionAffichee = 'Description indisponible.';
+    }
+
+    // Use the archived rate and totals. Reject missing values before formatting them.
+    $tauxBp = filter_var($devis['tauxTvaBp'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 65535]]);
+    if ($tauxBp === false) {
+        reponseDevis(409, 'Le taux de TVA enregistré pour ce devis est indisponible.');
+    }
     $montantsAffiches = [];
     foreach (['totalHtCentimes', 'tvaCentimes', 'totalTtcCentimes'] as $champ) {
         $centimes = filter_var($devis[$champ], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -53,7 +105,22 @@ if (isset($_GET['id'])) {
         }
         $montantsAffiches[$champ] = formaterCentimesDevis($centimes) . ' €';
     }
-    $tauxAffiche = rtrim(rtrim(formaterCentimesDevis((int) $devis['tauxTvaBp']), '0'), ',') . ' %';
+    // Check that the stored amounts agree with one another before displaying them.
+    if ((int) $devis['totalTtcCentimes'] - (int) $devis['tvaCentimes'] !== (int) $devis['totalHtCentimes']) {
+        reponseDevis(409, 'Les montants enregistrés pour ce devis sont incohérents.');
+    }
+    $tauxAffiche = rtrim(rtrim(formaterCentimesDevis($tauxBp), '0'), ',') . ' %';
+
+    if ($format === 'pdf') {
+        // Authorization is complete. Release the session lock while Dompdf renders the file.
+        session_write_close();
+
+        // Start a buffer so the shared template writes into a string instead of the HTTP response.
+        ob_start();
+        require __DIR__ . '/../View/layouts/documentDevis.php';
+        $documentHtml = ob_get_clean();
+        envoyerPdfDevis($documentHtml, $idDevis, $methode);
+    }
 
     require_once __DIR__ . '/../View/confirmationDevis.php';
     exit;
@@ -224,6 +291,62 @@ function formaterCentimesDevis(int $centimes): string
     $eurosAffiches = strrev(implode(' ', $groupes));
     $reste = str_pad((string) ($centimes % 100), 2, '0', STR_PAD_LEFT);
     return $eurosAffiches . ',' . $reste;
+}
+
+// Generate the attachment only after the quotation and the session have been checked.
+function envoyerPdfDevis(string $documentHtml, int $idDevis, string $methode): void
+{
+    try {
+        // Composer reads the requirements in composer.json and the exact versions in composer.lock.
+        // It installs Dompdf and its dependencies in vendor. Its autoloader loads the library classes.
+        $autoload = __DIR__ . '/../vendor/autoload.php';
+        if (!is_readable($autoload)) {
+            throw new RuntimeException('PDF dependencies unavailable.');
+        }
+        require_once $autoload;
+
+        // PHP reads only this local stylesheet and puts it into the document for Dompdf.
+        $css = file_get_contents(__DIR__ . '/../Public/css/proforma.css');
+        if ($css === false) {
+            throw new RuntimeException('PDF stylesheet unavailable.');
+        }
+        $html = '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><title>Devis proforma</title>'
+            . '<style>' . $css . '</style></head><body>' . $documentHtml . '</body></html>';
+
+        // Restrict local resources to the library's own folder and block all document resource URLs.
+        // The document has inline CSS and built-in fonts, so it needs no images or external files.
+        $options = new Dompdf\Options();
+        $options->setChroot(__DIR__ . '/../vendor/dompdf/dompdf');
+        $options->setAllowedProtocols([]);
+        $options->setIsRemoteEnabled(false);
+        $options->setIsPhpEnabled(false);
+        $options->setIsJavascriptEnabled(false);
+        $options->setDefaultFont('DejaVu Sans');
+
+        // Load the HTML as UTF-8, choose A4 portrait and render the complete PDF in memory.
+        $pdf = new Dompdf\Dompdf($options);
+        $pdf->loadHtml($html, 'UTF-8');
+        $pdf->setPaper('A4', 'portrait');
+        $pdf->render();
+        $contenuPdf = $pdf->output();
+        if (!str_starts_with($contenuPdf, '%PDF-')) {
+            throw new RuntimeException('Invalid PDF output.');
+        }
+    } catch (Throwable $erreur) {
+        // Log the error class and code privately. Do not send a partial attachment.
+        error_log('Lavage Auto PDF error: ' . get_class($erreur) . ' / ' . $erreur->getCode());
+        reponseDevis(500, 'Le PDF du devis est indisponible. Veuillez réessayer plus tard.');
+    }
+
+    // The safe filename contains only the validated number. HEAD returns the same headers without a body.
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="devis-' . $idDevis . '.pdf"');
+    header('Content-Length: ' . strlen($contenuPdf));
+    header('Cache-Control: no-store');
+    if ($methode !== 'HEAD') {
+        echo $contenuPdf;
+    }
+    exit;
 }
 
 // Complete the session update before sending a 303. Refreshing then repeats the GET, not the POST.
