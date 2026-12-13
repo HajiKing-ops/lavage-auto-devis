@@ -1,47 +1,250 @@
 <?php
 
-// This stage only prepares the form. Reject submissions before opening the database connection.
-if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'HEAD') {
-    // Tell the browser which methods are allowed and stop before reading any submitted data.
-    http_response_code(405);
-    header('Allow: GET, HEAD');
-    header('Content-Type: text/plain; charset=UTF-8');
-    echo 'L’envoi de devis est indisponible pour le moment.';
+// This controller reads HTTP requests, validates the form and chooses which quotation view to show.
+$methode = $_SERVER['REQUEST_METHOD'];
+if ($methode !== 'GET' && $methode !== 'HEAD' && $methode !== 'POST') {
+    header('Allow: GET, HEAD, POST');
+    reponseDevis(405, 'Cette méthode n’est pas autorisée.');
+}
+
+// These fixed paths start from the controller's folder. The models share the same PDO connection.
+require_once __DIR__ . '/../Config/config.php';
+require_once __DIR__ . '/../Config/database.php';
+require_once __DIR__ . '/../Config/session.php';
+require_once __DIR__ . '/../Models/devisModel.php';
+$devisModel = new DevisModel($pdo);
+
+// A session stores each form token with NULL until its quotation is saved.
+if (!isset($_SESSION['formulairesDevis'])) {
+    $_SESSION['formulairesDevis'] = [];
+}
+
+// GET and HEAD with an identifier are read-only. Check session ownership before reading customer data.
+if (isset($_GET['id'])) {
+    if ($methode === 'POST') {
+        reponseDevis(400, 'Utilisez le formulaire pour établir un devis.');
+    }
+    $idDevis = lireEntierDevis($_GET['id']);
+    if ($idDevis === false || !in_array($idDevis, $_SESSION['formulairesDevis'], true)) {
+        reponseDevis(404, 'Ce devis est indisponible.');
+    }
+
+    try {
+        $devis = $devisModel->getDevisById($idDevis);
+        if ($devis === false) {
+            reponseDevis(404, 'Ce devis est indisponible.');
+        }
+        $lignes = $devisModel->getLignesDevis($idDevis);
+    } catch (Throwable $erreur) {
+        erreurInterneDevis($erreur);
+    }
+
+    // An older or incomplete quotation may lack required values. Do not turn missing amounts into zeros.
+    if (count($lignes) !== 1 || $devis['creeLe'] === null || $devis['nomArticle'] === null
+        || $devis['nomArticle'] === '' || $devis['tauxTvaBp'] === null) {
+        reponseDevis(409, 'Ce devis ne contient pas toutes les informations nécessaires.');
+    }
+    $ligne = $lignes[0];
+    $montantsAffiches = [];
+    foreach (['totalHtCentimes', 'tvaCentimes', 'totalTtcCentimes'] as $champ) {
+        $centimes = filter_var($devis[$champ], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        if ($centimes === false) {
+            reponseDevis(409, 'Les montants enregistrés pour ce devis sont indisponibles.');
+        }
+        $montantsAffiches[$champ] = formaterCentimesDevis($centimes) . ' €';
+    }
+    $tauxAffiche = rtrim(rtrim(formaterCentimesDevis((int) $devis['tauxTvaBp']), '0'), ',') . ' %';
+
+    require_once __DIR__ . '/../View/confirmationDevis.php';
     exit;
 }
 
-// __DIR__ is the Controllers folder. Go up one level to reach Config and Models.
-// require_once opens the database connection and loads each model class only once per request.
-require_once __DIR__ . '/../Config/database.php';
+// Keep accepted values for redisplay. The lengths match the actual VARCHAR columns.
+$champsClient = [
+    'nom' => ['Nom', 50], 'prenom' => ['Prénom', 50], 'adresse' => ['Adresse', 100],
+    'telephone' => ['Téléphone', 35], 'mail' => ['Mail', 150],
+];
+$client = [];
+$erreurs = [];
+$categorie = '';
+$idArticle = false;
+$quantite = false;
+
+if ($methode === 'POST') {
+    // Check the token's format and compare it with a token from this session using hash_equals.
+    $jetonRecu = $_POST['jeton'] ?? null;
+    $jetonValide = false;
+    if (is_string($jetonRecu) && preg_match('/\A[a-f0-9]{64}\z/', $jetonRecu)) {
+        foreach ($_SESSION['formulairesDevis'] as $jetonSession => $idEnregistre) {
+            if (hash_equals($jetonSession, $jetonRecu)) {
+                $jetonValide = true;
+                break;
+            }
+        }
+    }
+    if (!$jetonValide) {
+        reponseDevis(403, 'Ce formulaire est invalide. Ouvrez un nouveau formulaire de devis.');
+    }
+
+    // A repeat uses the same saved ID. PHP's session lock keeps two POST requests from saving it together.
+    if ($idEnregistre !== null) {
+        redirigerVersDevis($idEnregistre);
+    }
+
+    // A browser sends strings. Reject array parameters and fields such as submitted tax or totals.
+    $champsAutorises = array_merge(array_keys($champsClient), ['jeton', 'categorie', 'article', 'quantite', 'prixAttendu']);
+    $requeteMalFormee = array_diff(array_keys($_POST), $champsAutorises) !== [];
+    foreach ($_POST as $valeur) {
+        if (!is_string($valeur)) {
+            $requeteMalFormee = true;
+        }
+    }
+    if ($requeteMalFormee) {
+        $erreurs[] = 'Le formulaire contient des données inattendues.';
+    }
+
+    // Validate every contact field and keep only valid values for the next display.
+    foreach ($champsClient as $champ => [$libelle, $longueur]) {
+        $valeur = $_POST[$champ] ?? null;
+        if (!is_string($valeur)) {
+            $erreurs[] = $libelle . ' : renseignez ce champ.';
+            continue;
+        }
+
+        // Trim Unicode whitespace and reject invalid UTF-8 before counting characters.
+        $valeur = preg_replace('/\A\s+|\s+\z/u', '', $valeur);
+        if ($valeur === null || $valeur === '' || mb_strlen($valeur, 'UTF-8') > $longueur || preg_match('/\p{Cc}/u', $valeur)) {
+            $erreurs[] = $libelle . ' : saisissez entre 1 et ' . $longueur . ' caractères.';
+            continue;
+        }
+        if ($champ === 'mail' && filter_var($valeur, FILTER_VALIDATE_EMAIL) === false) {
+            $erreurs[] = 'Saisissez une adresse mail valide.';
+            continue;
+        }
+        if ($champ === 'telephone') {
+            // For this exercise, accept 4 to 15 digits, common separators and an optional leading +.
+            $nombreChiffres = strlen(preg_replace('/[^0-9]/', '', $valeur));
+            if (!preg_match('/\A\+?[0-9(). -]+\z/', $valeur) || $nombreChiffres < 4 || $nombreChiffres > 15) {
+                $erreurs[] = 'Saisissez un numéro de téléphone valide.';
+                continue;
+            }
+        }
+        $client[$champ] = $valeur;
+    }
+
+    // Use the two known category names and validate IDs and quantities before calling the model.
+    $categorieRecue = $_POST['categorie'] ?? null;
+    if ($categorieRecue === 'produit' || $categorieRecue === 'prestation') {
+        $categorie = $categorieRecue;
+    } else {
+        $erreurs[] = 'Choisissez un produit ou une prestation.';
+    }
+
+    $idArticle = lireEntierDevis($_POST['article'] ?? null);
+    if ($idArticle === false) {
+        $erreurs[] = 'Sélectionnez un article valide.';
+    }
+
+    if ($categorie === 'produit') {
+        $quantite = lireEntierDevis($_POST['quantite'] ?? null);
+        if ($quantite === false) {
+            $erreurs[] = 'Saisissez une quantité entière comprise entre 1 et 2 147 483 647.';
+        }
+    } elseif ($categorie === 'prestation') {
+        $quantite = 1;
+        if (isset($_POST['quantite']) && lireEntierDevis($_POST['quantite']) !== 1) {
+            $erreurs[] = 'Une prestation correspond à une seule unité.';
+        }
+    }
+
+    // Expected price must look like a DECIMAL(8,2). The model will compare it with the locked price.
+    $prixAttendu = $_POST['prixAttendu'] ?? null;
+    if (!is_string($prixAttendu) || !preg_match('/\A[0-9]{1,6}\.[0-9]{2}\z/', $prixAttendu)) {
+        $erreurs[] = 'Sélectionnez de nouveau l’article pour vérifier son prix.';
+    }
+
+    if ($erreurs === []) {
+        try {
+            $idDevis = $devisModel->creerDevis($client, $categorie, $idArticle, $quantite, $prixAttendu, TAUX_TVA_BP);
+
+            // The model has committed. Record the ID for retries and for the read-only confirmation.
+            $_SESSION['formulairesDevis'][$jetonRecu] = $idDevis;
+            redirigerVersDevis($idDevis);
+        } catch (DomainException $erreur) {
+            // These messages come from the model's explicit business checks.
+            $erreurs[] = $erreur->getMessage();
+            http_response_code($erreur->getCode());
+        } catch (Throwable $erreur) {
+            erreurInterneDevis($erreur);
+        }
+    } else {
+        http_response_code($requeteMalFormee ? 400 : 422);
+    }
+}
+
+// Display a fresh form or reload the current catalogue after an error, including a changed price.
 require_once __DIR__ . '/../Models/produitModel.php';
 require_once __DIR__ . '/../Models/prestationModel.php';
-
-// Create two model objects and pass the same PDO connection to both constructors.
-$produitModel = new ProduitModel($pdo);
-$prestationModel = new PrestationModel($pdo);
-
 try {
-    // Prepare the lists for the form. An empty list means there are no items in that category.
+    $produitModel = new ProduitModel($pdo);
+    $prestationModel = new PrestationModel($pdo);
     $produits = $produitModel->getAllProduits();
     $prestations = $prestationModel->getAllPrestations();
-} catch (PDOException $error) {
-    // Record the error code on the server and stop before showing an incomplete form.
-    error_log('Lavage Auto quotation form query failed. PDO code: ' . $error->getCode());
-    http_response_code(500);
-    header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Le formulaire de devis est indisponible. Veuillez réessayer plus tard.';
+
+    // Reuse a rejected form's token. Each new GET form gets its own random 64-character token.
+    $jeton = '';
+    if ($methode === 'POST') {
+        $jeton = $jetonRecu;
+    } elseif ($methode === 'GET') {
+        $jeton = bin2hex(random_bytes(32));
+        $_SESSION['formulairesDevis'][$jeton] = null;
+    }
+} catch (Throwable $erreur) {
+    erreurInterneDevis($erreur);
+}
+require_once __DIR__ . '/../View/devis.php';
+
+// Check digits before converting. filter_var handles the database range even for a very long input.
+function lireEntierDevis($valeur)
+{
+    if (!is_string($valeur) || !ctype_digit($valeur)) {
+        return false;
+    }
+    return filter_var(ltrim($valeur, '0'), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => MAX_ENTIER_DEVIS],
+    ]);
+}
+
+// Format saved integer cents without converting them to a decimal number for display.
+function formaterCentimesDevis(int $centimes): string
+{
+    // Reverse the digits so groups of three start from the right, then reverse back.
+    $euros = (string) intdiv($centimes, 100);
+    $groupes = str_split(strrev($euros), 3);
+    $eurosAffiches = strrev(implode(' ', $groupes));
+    $reste = str_pad((string) ($centimes % 100), 2, '0', STR_PAD_LEFT);
+    return $eurosAffiches . ',' . $reste;
+}
+
+// Complete the session update before sending a 303. Refreshing then repeats the GET, not the POST.
+function redirigerVersDevis(int $idDevis): void
+{
+    session_write_close();
+    header('Location: index.php?page=devis&id=' . $idDevis, true, 303);
     exit;
 }
 
-// The included view can read $produits and $prestations as ordinary PHP variables.
-$view = __DIR__ . '/../View/devis.php';
-// Treat a missing view as an application error and keep file paths private.
-if (!is_file($view)) {
-    http_response_code(500);
+// Send a plain French response for errors that do not redisplay the form.
+function reponseDevis(int $statut, string $message): void
+{
+    http_response_code($statut);
     header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Cette page est indisponible. Veuillez réessayer plus tard.';
-    exit;
+    exit($message);
 }
 
-// Load the fixed view once in the controller's scope.
-require_once $view;
+// Keep details about SQL, customers and sessions out of both the response and this log entry.
+function erreurInterneDevis(Throwable $erreur): void
+{
+    error_log('Lavage Auto quotation error: ' . get_class($erreur) . ' / ' . $erreur->getCode());
+    reponseDevis(500, 'Le devis est indisponible. Veuillez réessayer plus tard.');
+}

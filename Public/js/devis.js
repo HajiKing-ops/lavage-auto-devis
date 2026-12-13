@@ -16,9 +16,11 @@ const totalTtc = document.getElementById('total-ttc');
 const messageArticle = document.getElementById('message-article');
 const messageQuantite = document.getElementById('message-quantite');
 const messageEstimation = document.getElementById('message-estimation');
+const prixAttendu = document.getElementById('prix-attendu');
+const boutonDevis = document.getElementById('etablir');
 
-// Use the approved classroom VAT rate, equal to one fifth of the price before tax.
-const tauxTva = 20;
+// PHP provides the classroom VAT rate in basis points. Divide by 100 for the percentage label.
+const tauxTvaBp = Number(formulaire.dataset.tauxTvaBp);
 
 function formaterEuros(centimes) {
     // Keep euros and the last two digits separate to preserve cents even for large totals.
@@ -30,6 +32,8 @@ function formaterEuros(centimes) {
 
 function actualiserEstimation() {
     // Clear the previous amount and messages before checking the current selection.
+    prixAttendu.value = '';
+    boutonDevis.disabled = true;
     prixUnitaire.textContent = '—';
     totalHt.textContent = '—';
     tauxTvaAffiche.textContent = '—';
@@ -67,21 +71,20 @@ function actualiserEstimation() {
         }
     }
 
-    // This is a preview only. PHP must later read the current database price and recalculate.
+    // This is a preview only. PHP reads the current database price and recalculates.
     const htCentimes = prixCentimes * nombre;
     if (!Number.isSafeInteger(htCentimes)) {
         messageEstimation.textContent = 'Ce montant est trop élevé pour être estimé avec précision.';
         return;
     }
 
-    // At 20%, divide by five. Remove the remainder before dividing to get exact whole cents.
-    // A remainder of three or four is more than half a cent, so round up by one cent.
-    const diviseurTva = 100 / tauxTva;
-    const resteTva = htCentimes % diviseurTva;
-    let tvaCentimes = (htCentimes - resteTva) / diviseurTva;
-    if (resteTva * 2 >= diviseurTva) {
-        tvaCentimes += 1;
-    }
+    // Split the amount before multiplying by the basis points, just as PHP does.
+    // Each group of 10,000 cents gives an exact VAT amount. Round the small remainder half up.
+    const resteHt = htCentimes % 10000;
+    const groupesHt = (htCentimes - resteHt) / 10000;
+    const tvaGroupes = groupesHt * tauxTvaBp;
+    const tvaReste = Math.floor((resteHt * tauxTvaBp + 5000) / 10000);
+    const tvaCentimes = tvaGroupes + tvaReste;
 
     // Check the final sum too. JavaScript numbers cannot represent every large integer exactly.
     const ttcCentimes = htCentimes + tvaCentimes;
@@ -91,9 +94,13 @@ function actualiserEstimation() {
     }
 
     totalHt.textContent = formaterEuros(htCentimes);
-    tauxTvaAffiche.textContent = tauxTva + '\u00a0%';
+    tauxTvaAffiche.textContent = (tauxTvaBp / 100).toLocaleString('fr-FR') + '\u00a0%';
     montantTva.textContent = formaterEuros(tvaCentimes);
     totalTtc.textContent = formaterEuros(ttcCentimes);
+
+    // Send the displayed unit price for comparison only. An exact preview allows submission.
+    prixAttendu.value = prix;
+    boutonDevis.disabled = false;
 }
 
 function changerArticle() {
@@ -151,9 +158,14 @@ function changerCategorie() {
     changerArticle();
 }
 
-function bloquerEnvoi(evenement) {
-    // Keep the preview form from sending data, even if a browser tries to submit it with Enter.
-    evenement.preventDefault();
+function soumettreDevis(evenement) {
+    // Stop incomplete previews. For a valid form, let the browser send the normal POST.
+    if (boutonDevis.disabled) {
+        evenement.preventDefault();
+    } else {
+        // Disable a second click while waiting. The server token handles actual retries.
+        boutonDevis.disabled = true;
+    }
 }
 
 // Listeners run a function when the visitor changes a selection or edits the quantity.
@@ -161,7 +173,23 @@ function bloquerEnvoi(evenement) {
 categorie.addEventListener('change', changerCategorie);
 article.addEventListener('change', changerArticle);
 quantite.addEventListener('input', actualiserEstimation);
-formulaire.addEventListener('submit', bloquerEnvoi);
+formulaire.addEventListener('submit', soumettreDevis);
 
-// Set up the form once using the current category.
+// Set up the form and restore a validated selection after an error, using the new catalogue options.
 changerCategorie();
+if (formulaire.dataset.article !== '') {
+    article.value = formulaire.dataset.article;
+    if (article.value !== '') {
+        changerArticle();
+        if (!quantite.disabled && formulaire.dataset.quantite !== '') {
+            quantite.value = formulaire.dataset.quantite;
+            actualiserEstimation();
+        }
+    } else {
+        article.selectedIndex = 0;
+    }
+}
+
+// Returning with the browser's Back button can restore the page with a disabled submit button.
+// Refresh the preview controls. A previously saved form still redirects to its original quotation.
+window.addEventListener('pageshow', actualiserEstimation);

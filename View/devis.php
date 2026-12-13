@@ -9,37 +9,60 @@ require_once __DIR__ . '/layouts/header.php';
     <p>Renseignez vos coordonnées et choisissez un produit ou une prestation.</p>
 </header>
 
-<!-- Labels are linked to inputs by matching for and id values. The controller will validate submitted data later. -->
-<form id="devis" class="quote-layout" method="post" action="index.php?page=devis">
+<?php if ($erreurs !== []): ?>
+    <!-- The controller supplies French messages. Escape each message before showing it as text. -->
+    <div class="notice form-message" role="alert">
+        <p>Vérifiez votre formulaire.</p>
+        <ul>
+            <?php foreach ($erreurs as $message): ?>
+                <li><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>
+
+<!-- The data attributes restore a valid selection after an error and give JavaScript the configured VAT rate. -->
+<form id="devis" class="quote-layout" method="post" action="index.php?page=devis"
+      data-taux-tva-bp="<?= TAUX_TVA_BP ?>"
+      data-article="<?= htmlspecialchars((string) $idArticle, ENT_QUOTES, 'UTF-8') ?>"
+      data-quantite="<?= htmlspecialchars((string) $quantite, ENT_QUOTES, 'UTF-8') ?>">
+    <!-- The token is linked to this session. The expected price is only used to check for a change. -->
+    <input type="hidden" name="jeton" value="<?= htmlspecialchars($jeton, ENT_QUOTES, 'UTF-8') ?>">
+    <input type="hidden" id="prix-attendu" name="prixAttendu" value="">
     <div class="form-panel">
         <fieldset>
             <legend>Vos coordonnées</legend>
-            <!-- Autocomplete helps the browser fill in the right kind of contact information. -->
+            <!-- Labels use matching IDs. Escape the accepted values that the controller returns after an error. -->
             <div class="contact-grid">
                 <div class="form-field">
                     <label for="nom">Nom</label>
-                    <input type="text" id="nom" name="nom" autocomplete="family-name" maxlength="50" required>
+                    <input type="text" id="nom" name="nom" autocomplete="family-name" maxlength="50" required
+                           value="<?= htmlspecialchars($client['nom'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-field">
                     <label for="prenom">Prénom</label>
-                    <input type="text" id="prenom" name="prenom" autocomplete="given-name" maxlength="50" required>
+                    <input type="text" id="prenom" name="prenom" autocomplete="given-name" maxlength="50" required
+                           value="<?= htmlspecialchars($client['prenom'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-field field-wide">
                     <label for="adresse">Adresse</label>
-                    <input type="text" id="adresse" name="adresse" autocomplete="street-address" maxlength="100" required>
+                    <input type="text" id="adresse" name="adresse" autocomplete="street-address" maxlength="100" required
+                           value="<?= htmlspecialchars($client['adresse'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-field">
                     <label for="telephone">Téléphone</label>
-                    <input type="tel" id="telephone" name="telephone" autocomplete="tel" maxlength="35" required>
+                    <input type="tel" id="telephone" name="telephone" autocomplete="tel" maxlength="35" required
+                           value="<?= htmlspecialchars($client['telephone'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-field">
                     <label for="mail">Mail</label>
-                    <input type="email" id="mail" name="mail" autocomplete="email" maxlength="150" required>
+                    <input type="email" id="mail" name="mail" autocomplete="email" maxlength="150" required
+                           value="<?= htmlspecialchars($client['mail'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
             </div>
         </fieldset>
 
-        <!-- JavaScript will fill the article list from the selected category and enable the right controls. -->
+        <!-- JavaScript fills the article list from the selected category and enables the right controls. -->
         <fieldset>
             <legend>Votre sélection</legend>
             <div class="contact-grid">
@@ -47,8 +70,8 @@ require_once __DIR__ . '/layouts/header.php';
                     <label for="categorie">Catégorie</label>
                     <select id="categorie" name="categorie" required>
                         <option value="">Sélectionner une catégorie</option>
-                        <option value="produit">Produit</option>
-                        <option value="prestation">Prestation</option>
+                        <option value="produit"<?php if ($categorie === 'produit') { echo ' selected'; } ?>>Produit</option>
+                        <option value="prestation"<?php if ($categorie === 'prestation') { echo ' selected'; } ?>>Prestation</option>
                     </select>
                 </div>
                 <div class="form-field">
@@ -62,7 +85,7 @@ require_once __DIR__ . '/layouts/header.php';
                 <div class="form-field" id="champ-quantite" hidden>
                     <label for="quantite">Quantité</label>
                     <!-- The maximum is the largest value the signed INT column can store. -->
-                    <input type="number" id="quantite" name="quantite" min="1" max="2147483647"
+                    <input type="number" id="quantite" name="quantite" min="1" max="<?= MAX_ENTIER_DEVIS ?>"
                            step="1" aria-describedby="message-quantite" required disabled>
                     <p class="form-message" id="message-quantite" role="status"></p>
                 </div>
@@ -93,9 +116,8 @@ require_once __DIR__ . '/layouts/header.php';
         </dl>
         <p class="form-message" id="message-estimation" role="status"></p>
 
-        <!-- Submission stays disabled until PHP can validate and save a quotation safely. -->
-        <button class="button" type="submit" id="etablir" aria-describedby="devis-indisponible" disabled>Établir le devis</button>
-        <p class="quote-note" id="devis-indisponible">L’établissement d’un devis est temporairement indisponible.</p>
+        <!-- JavaScript enables the button once it has an exact estimate. PHP validates the POST separately. -->
+        <button class="button" type="submit" id="etablir" disabled>Établir le devis</button>
     </section>
 </form>
 
